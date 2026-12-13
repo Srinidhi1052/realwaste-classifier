@@ -32,6 +32,15 @@ window.useSampleFile = (file) => {
   zone.scrollIntoView({ behavior: "smooth", block: "center" });
 };
 
+// "Try a real test image" buttons: load the photo as if the user had chosen it.
+document.querySelectorAll(".sample").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const blob = await (await fetch(btn.dataset.src)).blob();
+    window.useSampleFile(new File([blob], btn.dataset.name, { type: blob.type || "image/jpeg" }));
+    document.querySelectorAll(".sample").forEach((b) => b.classList.toggle("active", b === btn));
+  });
+});
+
 // Subtle 3D tilt on the main cards.
 document.querySelectorAll(".tilt").forEach((card) => {
   card.addEventListener("pointermove", (e) => {

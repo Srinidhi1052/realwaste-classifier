@@ -192,3 +192,10 @@ code { background: rgba(0,0,0,.06); padding: .05rem .35rem; border-radius: 5px; 
   margin-top: 1.25rem; font-size: .85rem; color: var(--muted); padding: 1rem 1.2rem;
   border-left: 4px solid var(--green); background: var(--card); border-radius: 0 12px 12px 0;
 }
+
+.truth { display: inline-block; margin-top: .35rem; font-size: .8rem; padding: .15rem .55rem; border-radius: 999px; }
+.truth-ok { background: var(--green-soft); color: var(--green); }
+.truth-bad { background: #fdeeee; color: #a12a2a; }
+.ood { margin: 0 0 1rem; font-size: .85rem; }
+.sample span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.samples-head { flex-wrap: wrap; }

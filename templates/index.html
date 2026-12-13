@@ -78,11 +78,20 @@
           <span class="spinner" aria-hidden="true"></span>
         </button>
 
+        {% if samples %}
         <div class="samples-head">
-          <span>No photo to hand? Try a 3D sample</span>
-          <span class="hint">synthetic renders, not real photos</span>
+          <span>No photo to hand? Try a real test image</span>
+          <span class="hint">held-out RealWaste test set · never seen in training</span>
         </div>
-        <div class="samples" id="samples"></div>
+        <div class="samples" id="samples">
+          {% for s in samples %}
+            <button type="button" class="sample" data-src="{{ url_for('static', filename='samples/' + s.file) }}" data-name="{{ s.file }}">
+              <img src="{{ url_for('static', filename='samples/' + s.file) }}" alt="Test photo labelled {{ s.label }}" loading="lazy">
+              <span>{{ s.label }}</span>
+            </button>
+          {% endfor %}
+        </div>
+        {% endif %}
       </form>
 
       <section class="card result-card tilt" aria-live="polite">
@@ -107,6 +116,12 @@
                 <div class="eyebrow">Prediction:</div>
                 <div class="label">{{ result.label }}</div>
                 <div class="file">{{ filename }}</div>
+                {% if true_label %}
+                  <div class="truth {{ 'truth-ok' if true_label == result.label else 'truth-bad' }}">
+                    True label: <strong>{{ true_label }}</strong> ·
+                    {{ 'correct' if true_label == result.label else 'incorrect' }}
+                  </div>
+                {% endif %}
               </div>
             </div>
 
@@ -130,6 +145,15 @@
                 {% else %}<span class="pill pill-low">Unstable</span>{% endif %}
               </div>
             </div>
+
+            {% if result.confidence < 0.6 or (hi - lo) >= 0.3 %}
+              <div class="notice notice-warn ood">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+                <div><strong>Treat this result with caution</strong>
+                <span>The model is unsure about this photo. It may show something outside the 9 categories,
+                several items, or a scene unlike the landfill photos it was trained on.</span></div>
+              </div>
+            {% endif %}
 
             <div class="top3">
               <div class="eyebrow">Top 3 categories</div>

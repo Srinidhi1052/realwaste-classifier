@@ -1,5 +1,6 @@
 """Flask front end. Browser -> Flask route (this file) -> inference module -> model."""
 import base64
+from pathlib import Path
 
 from flask import Flask, render_template, request
 
@@ -21,8 +22,17 @@ def pct(value):
     return f"{value * 100:.1f}"
 
 
+SAMPLE_DIR = Path(__file__).resolve().parent / "static" / "samples"
+
+
+def samples():
+    """Real held-out test photos (static/samples/<Class>__<name>.jpg), one or two per class."""
+    return [{"file": f.name, "label": f.name.split("__")[0]} for f in sorted(SAMPLE_DIR.glob("*.jpg"))]
+
+
 def page(status=200, **kwargs):
-    return render_template("index.html", classes=CLASSES, model_error=MODEL_ERROR, **kwargs), status
+    return render_template("index.html", classes=CLASSES, model_error=MODEL_ERROR,
+                           samples=samples(), **kwargs), status
 
 
 @app.get("/")
@@ -48,7 +58,11 @@ def predict():
     preview = f"data:{mime};base64,{base64.b64encode(data).decode()}"
     print(f"{upload.filename}: {result['label']} ({result['confidence']:.3f}) "
           f"in {result['time_ms']:.1f} ms on CPU")
-    return page(result=result, filename=upload.filename, preview=preview)
+    # A test image from static/samples keeps its true label in the file name.
+    true_label = upload.filename.split("__")[0] if "__" in upload.filename else None
+    if true_label not in CLASSES:
+        true_label = None
+    return page(result=result, filename=upload.filename, preview=preview, true_label=true_label)
 
 
 @app.errorhandler(413)

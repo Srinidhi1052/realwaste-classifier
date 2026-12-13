@@ -1,6 +1,6 @@
-// 3D hero scene and 3D sample renders (three.js).
-// The samples are synthetic renders of simple waste items, made in the browser, so users can
-// try the app without a photo. They are not real photos and are labelled as such on the page.
+// Decorative 3D hero scene (three.js). These shapes are illustrations only: they are never
+// sent to the model, because synthetic renders look nothing like the RealWaste photos it was
+// trained on (all of them were classified as Cardboard in testing).
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
 
 const COLOURS = {
@@ -89,7 +89,7 @@ function tshirt() {
   return m;
 }
 
-export const SAMPLES = {
+const SAMPLES = {
   "Cardboard box": cardboardBox,
   "Glass bottle": () => bottle(COLOURS.glass, true),
   "Drinks can": can,
@@ -174,46 +174,4 @@ function hero() {
   })();
 }
 
-// ---------- sample renders ----------
-const sampleRenderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-sampleRenderer.setSize(448, 448, false);
-
-function renderSample(name) {
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xe9ece8);
-  lights(scene);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 48),
-    new THREE.MeshStandardMaterial({ color: 0xd7dcd6, roughness: 1 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -1;
-  scene.add(floor);
-  const obj = SAMPLES[name]();
-  obj.rotation.set(0.35, 0.6, 0.1);
-  scene.add(obj);
-  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
-  camera.position.set(0, 0.6, 4);
-  camera.lookAt(0, 0, 0);
-  sampleRenderer.render(scene, camera);
-  return sampleRenderer.domElement.toDataURL("image/png");
-}
-
-function samples() {
-  const strip = document.getElementById("samples");
-  if (!strip) return;
-  Object.keys(SAMPLES).forEach((name) => {
-    const url = renderSample(name);
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "sample";
-    btn.innerHTML = `<img src="${url}" alt="3D render of a ${name.toLowerCase()}"><span>${name}</span>`;
-    btn.addEventListener("click", async () => {
-      const blob = await (await fetch(url)).blob();
-      const file = new File([blob], `3d-sample-${name.toLowerCase().replace(/\s+/g, "-")}.png`, { type: "image/png" });
-      window.useSampleFile(file);
-      strip.querySelectorAll(".sample").forEach((b) => b.classList.toggle("active", b === btn));
-    });
-    strip.appendChild(btn);
-  });
-}
-
-try { hero(); samples(); } catch (err) { console.warn("3D view unavailable:", err); }
+try { hero(); } catch (err) { console.warn("3D view unavailable:", err); }
