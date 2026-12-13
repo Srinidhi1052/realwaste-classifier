@@ -1,0 +1,9 @@
+{
+  "name": "RealWaste Sorter",
+  "image": "mcr.microsoft.com/devcontainers/python:3.11",
+  "postCreateCommand": "pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements.txt",
+  "forwardPorts": [5000],
+  "portsAttributes": { "5000": { "label": "RealWaste Sorter", "onAutoForward": "openBrowser" } },
+  "postAttachCommand": "python app.py",
+  "customizations": { "vscode": { "extensions": ["ms-python.python"] } }
+}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RealWaste Sorter</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <h1>RealWaste Sorter</h1>
+  <p class="sub">Upload a photo of one waste item to get a suggested category.</p>
+
+  <form action="/predict" method="post" enctype="multipart/form-data">
+    <input type="file" name="image" id="image" accept=".jpg,.jpeg,.png,.bmp,.webp">
+    <button type="submit" id="classify">Classify</button>
+    <img id="preview" alt="Selected image preview">
+  </form>
+
+  {% if error %}
+    <div class="error"><strong>Could not classify this input.</strong><br>{{ error }}</div>
+  {% endif %}
+
+  {% if result %}
+    <div class="result">
+      <img src="{{ preview }}" alt="Uploaded image">
+      <div>File: {{ filename }}</div>
+      <div class="label">Prediction: {{ result.label }}</div>
+      <div>Confidence: {{ "%.1f"|format(result.confidence * 100) }}%</div>
+      <table>
+        <tr><td colspan="2"><em>Top 3 categories</em></td></tr>
+        {% for name, p in result.top3 %}
+          <tr><td>{{ name }}</td><td>{{ "%.1f"|format(p * 100) }}%</td></tr>
+        {% endfor %}
+      </table>
+      <div style="margin-top:.6rem">Prediction time (CPU): {{ "%.0f"|format(result.time_ms) }} ms</div>
+    </div>
+  {% endif %}
+
+  <p class="note">
+    <strong>What this is for:</strong> a student prototype that suggests one of 9 RealWaste categories
+    ({{ classes|join(", ") }}) for a photo of a single item. It was trained on photos taken at a landfill,
+    so it can be wrong on household photos, mixed items or unusual lighting. It is guidance only and
+    does not replace your local council's recycling rules.
+  </p>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
