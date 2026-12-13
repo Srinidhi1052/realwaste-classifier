@@ -16,6 +16,11 @@ except FileNotFoundError as err:  # model/ not filled yet: start anyway and say 
     print("WARNING:", MODEL_ERROR)
 
 
+@app.template_filter("pct")
+def pct(value):
+    return f"{value * 100:.1f}"
+
+
 def page(status=200, **kwargs):
     return render_template("index.html", classes=CLASSES, model_error=MODEL_ERROR, **kwargs), status
 
@@ -35,7 +40,7 @@ def predict():
             raise InvalidInput("Please choose an image file before pressing Classify.")
         data = upload.read()
         image = classifier.load_image(data, upload.filename)
-        result = classifier.predict(image)
+        result = classifier.predict_with_interval(image)
     except InvalidInput as err:
         return page(400, error=str(err))
 

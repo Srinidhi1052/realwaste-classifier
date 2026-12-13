@@ -19,6 +19,7 @@ from pathlib import Path
 import torch
 from torch import nn
 from torchvision import models, transforms
+from torchvision.transforms import functional as TF
 from PIL import Image, UnidentifiedImageError
 
 ARTIFACT_DIR = Path(__file__).resolve().parent / "model"
@@ -102,3 +103,35 @@ class WasteClassifier:
             "probabilities": dict(zip(self.class_names, probs)),
             "time_ms": elapsed_ms,
         }
+
+    def _views(self, image: Image.Image):
+        """12 fixed views of the photo: the plain view, a centre crop and 4 corner crops,
+        and mirrored copies. Fixed (not random) so the same photo always gives the same interval."""
+        size = self.config["img_size"]
+        big = image.resize((int(size * 1.14), int(size * 1.14)))
+        crops = [image.resize((size, size)), TF.center_crop(big, [size, size])]
+        w, h = big.size
+        for left, top in [(0, 0), (w - size, 0), (0, h - size), (w - size, h - size)]:
+            crops.append(big.crop((left, top, left + size, top + size)))
+        views = crops + [TF.hflip(c) for c in crops]
+        norm = transforms.Compose([transforms.ToTensor(),
+                                   transforms.Normalize(self.config["mean"], self.config["std"])])
+        return torch.stack([norm(v) for v in views])
+
+    @torch.no_grad()
+    def predict_with_interval(self, image: Image.Image) -> dict:
+        """predict() plus a 95% interval per class from test-time augmentation.
+
+        The headline label and confidence come from the plain view (identical to the
+        notebook, so the parity check still holds). The interval shows how much the
+        probability moves across 12 slightly different views of the same photo:
+        a narrow interval means a stable prediction, a wide one means the model is unsure."""
+        result = self.predict(image)
+        start = time.perf_counter()
+        probs = torch.softmax(self.model(self._views(image)), dim=1)
+        low = torch.quantile(probs, 0.025, dim=0).tolist()
+        high = torch.quantile(probs, 0.975, dim=0).tolist()
+        result["interval"] = {n: (lo, hi) for n, lo, hi in zip(self.class_names, low, high)}
+        result["n_views"] = probs.shape[0]
+        result["tta_ms"] = (time.perf_counter() - start) * 1000
+        return result

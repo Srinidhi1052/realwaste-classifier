@@ -30,23 +30,33 @@
 
   <main class="wrap">
     <section class="hero">
-      <h1>Which bin does it go in?</h1>
-      <p>Upload a photo of <strong>one</strong> waste item. The model suggests its category and shows how sure it is.</p>
+      <div class="hero-text">
+        <span class="kicker">Deep learning · Image classification</span>
+        <h1>Which bin does it go in?</h1>
+        <p>Upload a photo of <strong>one</strong> waste item. A fine-tuned ResNet-18 suggests its category,
+        how confident it is, and how stable that confidence is across 12 views of your photo.</p>
+        <div class="hero-stats">
+          <div><strong>9</strong><span>categories</span></div>
+          <div><strong>ResNet-18</strong><span>ImageNet-pretrained</span></div>
+          <div><strong>CPU</strong><span>runs without a GPU</span></div>
+        </div>
+      </div>
+      <div class="hero-3d" id="hero3d" aria-hidden="true"></div>
     </section>
 
     {% if model_error %}
-      <div class="notice notice-warn" role="status">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+      <div class="notice notice-info" role="status">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
         <div>
-          <strong>The trained model is not loaded yet.</strong>
-          <span>Add the exported files to the <code>model/</code> folder (from
-          <code>notebooks/Milestone_03_Export_and_Parity.ipynb</code>), then restart the app.</span>
+          <strong>Classification is temporarily unavailable</strong>
+          <span>The service is running, but the trained model has not been deployed to this instance yet.
+          You can still explore the interface; predictions will be enabled as soon as the model is installed.</span>
         </div>
       </div>
     {% endif %}
 
     <div class="grid">
-      <form class="card upload" action="/predict" method="post" enctype="multipart/form-data" id="upload-form">
+      <form class="card upload tilt" action="/predict" method="post" enctype="multipart/form-data" id="upload-form">
         <div class="card-head">
           <span class="step">1</span>
           <h2>Choose a photo</h2>
@@ -68,13 +78,14 @@
           <span class="spinner" aria-hidden="true"></span>
         </button>
 
-        <ul class="tips">
-          <li>One item per photo, filling most of the frame</li>
-          <li>Plain background and good light work best</li>
-        </ul>
+        <div class="samples-head">
+          <span>No photo to hand? Try a 3D sample</span>
+          <span class="hint">synthetic renders, not real photos</span>
+        </div>
+        <div class="samples" id="samples"></div>
       </form>
 
-      <section class="card result-card" aria-live="polite">
+      <section class="card result-card tilt" aria-live="polite">
         <div class="card-head">
           <span class="step">2</span>
           <h2>Result</h2>
@@ -106,7 +117,18 @@
                 {% elif result.confidence >= 0.5 %}<span class="pill pill-mid">Medium</span>
                 {% else %}<span class="pill pill-low">Low – check the top 3</span>{% endif %}
               </div>
-              <div class="bar"><span style="width: {{ '%.1f'|format(result.confidence * 100) }}%"></span></div>
+              {% set lo, hi = result.interval[result.label] %}
+              <div class="bar ci-bar">
+                <span class="fill" style="width: {{ result.confidence|pct }}%"></span>
+                <span class="ci" style="left: {{ lo|pct }}%; width: {{ ((hi - lo) * 100)|round(1) }}%"></span>
+              </div>
+              <div class="ci-text">
+                95% interval across {{ result.n_views }} views:
+                <strong>{{ lo|pct }}% – {{ hi|pct }}%</strong>
+                {% if hi - lo < 0.1 %}<span class="pill pill-good">Stable</span>
+                {% elif hi - lo < 0.3 %}<span class="pill pill-mid">Some variation</span>
+                {% else %}<span class="pill pill-low">Unstable</span>{% endif %}
+              </div>
             </div>
 
             <div class="top3">
@@ -115,14 +137,16 @@
                 <div class="t-row">
                   <span class="t-dot" style="background: {{ colours.get(name, '#888') }}"></span>
                   <span class="t-name">{{ name }}</span>
-                  <span class="t-bar"><span style="width: {{ '%.1f'|format(p * 100) }}%; background: {{ colours.get(name, '#888') }}"></span></span>
-                  <span class="t-pct">{{ "%.1f"|format(p * 100) }}%</span>
+                  {% set lo, hi = result.interval[name] %}
+                  <span class="t-bar"><span style="width: {{ p|pct }}%; background: {{ colours.get(name, '#888') }}"></span><i class="t-ci" style="left: {{ lo|pct }}%; width: {{ ((hi - lo) * 100)|round(1) }}%" title="95% interval {{ lo|pct }}–{{ hi|pct }}%"></i></span>
+                  <span class="t-pct">{{ p|pct }}%</span>
                 </div>
               {% endfor %}
             </div>
 
             <div class="meta">
-              <span>Prediction time (CPU): <strong>{{ "%.0f"|format(result.time_ms) }} ms</strong></span>
+              <span>Prediction time (CPU): <strong>{{ "%.0f"|format(result.time_ms) }} ms</strong>
+                · interval: {{ "%.0f"|format(result.tta_ms) }} ms</span>
               <a href="/" class="link">Try another photo</a>
             </div>
           </div>
@@ -154,5 +178,6 @@
     </footer>
   </main>
   <script src="{{ url_for('static', filename='app.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='scene3d.js') }}"></script>
 </body>
 </html>

@@ -23,6 +23,26 @@ function showFile(file) {
 
 input.addEventListener("change", () => showFile(input.files[0]));
 
+// Used by the 3D sample buttons (scene3d.js) to load a rendered sample as the input file.
+window.useSampleFile = (file) => {
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  input.files = dt.files;
+  showFile(file);
+  zone.scrollIntoView({ behavior: "smooth", block: "center" });
+};
+
+// Subtle 3D tilt on the main cards.
+document.querySelectorAll(".tilt").forEach((card) => {
+  card.addEventListener("pointermove", (e) => {
+    const r = card.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    card.style.transform = `perspective(900px) rotateX(${(-y * 4).toFixed(2)}deg) rotateY(${(x * 4).toFixed(2)}deg)`;
+  });
+  card.addEventListener("pointerleave", () => { card.style.transform = ""; });
+});
+
 ["dragenter", "dragover"].forEach((type) =>
   zone.addEventListener(type, (e) => { e.preventDefault(); zone.classList.add("drag"); }));
 ["dragleave", "drop"].forEach((type) =>
