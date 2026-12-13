@@ -17,8 +17,7 @@ except FileNotFoundError as err:  # model/ not filled yet: start anyway and say 
 
 
 def page(status=200, **kwargs):
-    kwargs.setdefault("error", MODEL_ERROR)
-    return render_template("index.html", classes=CLASSES, **kwargs), status
+    return render_template("index.html", classes=CLASSES, model_error=MODEL_ERROR, **kwargs), status
 
 
 @app.get("/")
