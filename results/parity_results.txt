@@ -37,4 +37,4 @@ Plastic_1.jpg
 
 Largest difference: 0.000000
 PARITY PASSED (same to 3 decimal places)
-CPU time for one prediction: median 59.4 ms (min 58.2, max 81.4, 20 runs)
+CPU time for one prediction: median 58.6 ms (min 56.5, max 92.4, 20 runs)
