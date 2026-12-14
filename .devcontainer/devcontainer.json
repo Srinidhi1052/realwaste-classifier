@@ -1,9 +1,22 @@
 {
   "name": "RealWaste Sorter",
   "image": "mcr.microsoft.com/devcontainers/python:3.11",
-  "postCreateCommand": "pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements.txt",
+  "hostRequirements": { "cpus": 2, "memory": "4gb" },
+
+  // 1) Installed once when the codespace is created (CPU-only PyTorch, ~2 minutes).
+  "updateContentCommand": "pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu && pip install --no-cache-dir -r requirements.txt",
+
+  // 2) Every time the editor opens: start the web app in a terminal.
+  "postAttachCommand": { "app": "python app.py" },
+
+  // 3) When the app starts listening on port 5000, open it in a new browser tab.
   "forwardPorts": [5000],
-  "portsAttributes": { "5000": { "label": "RealWaste Sorter", "onAutoForward": "openBrowser" } },
-  "postAttachCommand": "python app.py",
-  "customizations": { "vscode": { "extensions": ["ms-python.python"] } }
+  "portsAttributes": {
+    "5000": { "label": "RealWaste Sorter", "onAutoForward": "openBrowser" }
+  },
+
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md"] },
+    "vscode": { "extensions": ["ms-python.python"] }
+  }
 }

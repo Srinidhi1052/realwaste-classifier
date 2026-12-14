@@ -22,12 +22,18 @@ import json  # noqa: E402
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", default="/tmp/rw/RealWaste")
+    ap.add_argument("--data", default="/tmp/realwaste/RealWaste")
     ap.add_argument("--per-class", type=int, default=2)
     args = ap.parse_args()
 
     names = json.loads((ROOT / "model" / "class_names.json").read_text())
-    paths, labels = milestone2_split(Path(args.data), names)["test"]
+    test_list = ROOT / "model" / "test_split_files.json"      # written by the export notebook
+    if test_list.exists():   # the exact Milestone 2 test split
+        rel = json.loads(test_list.read_text())
+        paths = [Path(args.data) / r for r in rel]
+        labels = [names.index(Path(r).parts[0]) for r in rel]
+    else:                    # recreate the same split (stratified, seed 42)
+        paths, labels = milestone2_split(Path(args.data), names)["test"]
     out = ROOT / "static" / "samples"
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("*.jpg"):
@@ -39,7 +45,7 @@ def main():
         count[y] = count.get(y, 0) + 1
         img = Image.open(p).convert("RGB")
         img.thumbnail((448, 448))
-        img.save(out / f"{names[y]}__{p.stem}.jpg", quality=88)
+        img.save(out / f"{names[y]}__{p.stem.replace(' ', '_')}.jpg", quality=88)
     print("Saved", sum(count.values()), "test images to", out)
 
 

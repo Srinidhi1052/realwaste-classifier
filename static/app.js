@@ -1,17 +1,21 @@
-// Upload page behaviour: drag and drop, photo preview, file checks and a busy state.
-const form = document.getElementById("upload-form");
-const input = document.getElementById("image");
-const zone = document.getElementById("dropzone");
-const preview = document.getElementById("preview");
-const fileName = document.getElementById("file-name");
-const button = document.getElementById("classify");
+// Real-time front end: every photo (upload, drop, camera or sample) is classified straight away
+// through POST /api/predict, and the result card is updated without reloading the page.
+const COLOURS = JSON.parse(document.getElementById("class-colours").textContent);
+const $ = (id) => document.getElementById(id);
+const input = $("image"), zone = $("dropzone"), preview = $("preview"), fileName = $("file-name");
+const resultBody = $("result-body"), latency = $("latency"), toast = $("toast");
+const historyBox = $("history"), historyList = $("history-list");
+const pct = (v) => (v * 100).toFixed(1);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-function showFile(file) {
-  if (!file) {
-    zone.classList.remove("has-file");
-    fileName.textContent = "";
-    return;
-  }
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.hidden = false;
+  clearTimeout(showToast.t);
+  showToast.t = setTimeout(() => { toast.hidden = true; }, 4200);
+}
+
+function showPreview(file) {
   fileName.textContent = `${file.name} · ${(file.size / 1024 / 1024).toFixed(2)} MB`;
   if (file.type.startsWith("image/")) {
     preview.src = URL.createObjectURL(file);
@@ -21,51 +25,144 @@ function showFile(file) {
   }
 }
 
-input.addEventListener("change", () => showFile(input.files[0]));
+function skeleton() {
+  resultBody.innerHTML = `<div class="skeleton"><div class="sk-img"></div><div style="width:60%"></div>
+    <div></div><div style="width:85%"></div><div style="width:70%"></div></div>`;
+}
 
-// Used by the 3D sample buttons (scene3d.js) to load a rendered sample as the input file.
-window.useSampleFile = (file) => {
-  const dt = new DataTransfer();
-  dt.items.add(file);
-  input.files = dt.files;
-  showFile(file);
-  zone.scrollIntoView({ behavior: "smooth", block: "center" });
-};
+function renderError(message) {
+  resultBody.innerHTML = `<div class="notice notice-error"><div><strong>Could not classify this input.</strong>
+    <span>${esc(message)}</span></div></div>`;
+}
 
-// "Try a real test image" buttons: load the photo as if the user had chosen it.
-document.querySelectorAll(".sample").forEach((btn) => {
-  btn.addEventListener("click", async () => {
-    const blob = await (await fetch(btn.dataset.src)).blob();
-    window.useSampleFile(new File([blob], btn.dataset.name, { type: blob.type || "image/jpeg" }));
-    document.querySelectorAll(".sample").forEach((b) => b.classList.toggle("active", b === btn));
-  });
-});
+function renderResult(r, imgUrl, name) {
+  const c = COLOURS[r.label] || "#148a56";
+  const [lo, hi] = r.interval[r.label];
+  const width = hi - lo;
+  const level = r.confidence >= 0.8 ? ["pill-good", "High"] : r.confidence >= 0.5 ? ["pill-mid", "Medium"] : ["pill-low", "Low – check the top 3"];
+  const stab = width < 0.1 ? ["pill-good", "Stable"] : width < 0.3 ? ["pill-mid", "Some variation"] : ["pill-low", "Unstable"];
+  const truth = r.true_label
+    ? `<div class="truth ${r.true_label === r.label ? "truth-ok" : "truth-bad"}">True label: ${esc(r.true_label)} · ${r.true_label === r.label ? "correct" : "incorrect"}</div>` : "";
+  const caution = (r.confidence < 0.6 || width >= 0.3)
+    ? `<div class="notice notice-warn"><div><strong>Treat this result with caution</strong><span>The model is unsure about this photo.
+       It may show something outside the 9 categories, several items, or a scene unlike the landfill photos it learned from.</span></div></div>` : "";
+  const rows = r.top3.map(([n, p]) => {
+    const [l, h] = r.interval[n];
+    return `<div class="t-row"><span class="t-dot" style="background:${COLOURS[n] || "#888"}"></span><span class="t-name">${esc(n)}</span>
+      <span class="t-bar"><span style="width:0;background:${COLOURS[n] || "#888"}" data-w="${pct(p)}"></span>
+      <i class="t-ci" style="left:${pct(l)}%;width:${pct(h - l)}%" title="95% interval ${pct(l)}–${pct(h)}%"></i></span>
+      <span class="t-pct">${pct(p)}%</span></div>`;
+  }).join("");
+  resultBody.innerHTML = `
+    <div class="result" style="--accent:${c}">
+      <div class="result-top">
+        <img src="${imgUrl}" alt="Uploaded photo" class="thumb">
+        <div><div class="eyebrow">Prediction</div><div class="label">${esc(r.label)}</div>
+          <div class="file">${esc(name)}</div>${truth}</div>
+      </div>
+      <div class="conf">
+        <div class="conf-row"><span>Confidence <strong>${pct(r.confidence)}%</strong></span><span class="pill ${level[0]}">${level[1]}</span></div>
+        <div class="bar"><span style="width:0" data-w="${pct(r.confidence)}"></span><span class="ci" style="left:${pct(lo)}%;width:${pct(width)}%"></span></div>
+        <div class="ci-text">95% interval across ${r.n_views} views of your photo: <strong>${pct(lo)}% – ${pct(hi)}%</strong>
+          <span class="pill ${stab[0]}">${stab[1]}</span></div>
+      </div>
+      ${caution}
+      <div class="top3"><div class="eyebrow">Top 3 categories</div>${rows}</div>
+      <div class="meta"><span>Model time on CPU: <strong>${r.time_ms.toFixed(0)} ms</strong> · interval: ${r.tta_ms.toFixed(0)} ms</span>
+        <span>Check local recycling rules before you bin it.</span></div>
+    </div>`;
+  requestAnimationFrame(() => resultBody.querySelectorAll("[data-w]").forEach((el) => { el.style.width = el.dataset.w + "%"; }));
+}
 
-// Subtle 3D tilt on the main cards.
-document.querySelectorAll(".tilt").forEach((card) => {
-  card.addEventListener("pointermove", (e) => {
-    const r = card.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5;
-    const y = (e.clientY - r.top) / r.height - 0.5;
-    card.style.transform = `perspective(900px) rotateX(${(-y * 4).toFixed(2)}deg) rotateY(${(x * 4).toFixed(2)}deg)`;
-  });
-  card.addEventListener("pointerleave", () => { card.style.transform = ""; });
-});
+function addHistory(r, imgUrl) {
+  historyBox.hidden = false;
+  const item = document.createElement("div");
+  item.className = "h-item";
+  item.innerHTML = `<img src="${imgUrl}" alt="" style="border-color:${COLOURS[r.label] || "#ccc"}"><b>${esc(r.label)}</b>${pct(r.confidence)}%`;
+  historyList.prepend(item);
+  while (historyList.children.length > 8) historyList.lastChild.remove();
+}
 
-["dragenter", "dragover"].forEach((type) =>
-  zone.addEventListener(type, (e) => { e.preventDefault(); zone.classList.add("drag"); }));
-["dragleave", "drop"].forEach((type) =>
-  zone.addEventListener(type, (e) => { e.preventDefault(); zone.classList.remove("drag"); }));
-zone.addEventListener("drop", (e) => {
-  if (e.dataTransfer.files.length) {
-    input.files = e.dataTransfer.files;
-    showFile(input.files[0]);
+async function classify(file) {
+  if (!file) return;
+  showPreview(file);
+  const imgUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : "";
+  zone.classList.add("busy");
+  skeleton();
+  latency.hidden = true;
+  const form = new FormData();
+  form.append("image", file, file.name);
+  const t0 = performance.now();
+  try {
+    const res = await fetch("/api/predict", { method: "POST", body: form });
+    const data = await res.json().catch(() => ({ error: "The server returned an unexpected response." }));
+    if (!res.ok) { renderError(data.error); showToast(data.error); return; }
+    renderResult(data, imgUrl, file.name);
+    addHistory(data, imgUrl);
+    latency.textContent = `${Math.round(performance.now() - t0)} ms round trip`;
+    latency.hidden = false;
+  } catch (err) {
+    renderError("Could not reach the server. Check that the app is still running.");
+  } finally {
+    zone.classList.remove("busy");
   }
+}
+
+// Upload and drag-and-drop
+input.addEventListener("change", () => classify(input.files[0]));
+["dragenter", "dragover"].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.add("drag"); }));
+["dragleave", "drop"].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.remove("drag"); }));
+zone.addEventListener("drop", (e) => { if (e.dataTransfer.files.length) classify(e.dataTransfer.files[0]); });
+
+// Real test-set photos
+document.querySelectorAll(".sample").forEach((btn) => btn.addEventListener("click", async () => {
+  document.querySelectorAll(".sample").forEach((b) => b.classList.toggle("active", b === btn));
+  const blob = await (await fetch(btn.dataset.src)).blob();
+  classify(new File([blob], btn.dataset.name, { type: blob.type || "image/jpeg" }));
+  document.getElementById("classify").scrollIntoView({ behavior: "smooth", block: "start" });
+}));
+
+// Upload / Camera tabs
+let stream = null;
+async function startCamera() {
+  const msg = $("camera-msg");
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    $("video").srcObject = stream;
+    msg.hidden = true;
+  } catch (e) {
+    msg.hidden = false;
+    msg.textContent = "Camera not available here. Use Upload instead, or allow camera access in your browser.";
+  }
+}
+function stopCamera() { if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } }
+document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
+  document.querySelectorAll(".pane").forEach((p) => { p.hidden = p.dataset.pane !== tab.dataset.tab; });
+  if (tab.dataset.tab === "camera") startCamera(); else stopCamera();
+}));
+$("snap").addEventListener("click", () => {
+  const video = $("video");
+  if (!stream || !video.videoWidth) { showToast("The camera is not ready yet."); return; }
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+  canvas.getContext("2d").drawImage(video, 0, 0);
+  canvas.toBlob((blob) => classify(new File([blob], `camera-${Date.now()}.jpg`, { type: "image/jpeg" })), "image/jpeg", 0.92);
 });
 
-form.addEventListener("submit", () => {
-  // The server still validates everything; this only shows progress.
-  button.classList.add("busy");
-  button.querySelector(".btn-label").textContent = "Classifying...";
-  setTimeout(() => { button.disabled = true; }, 0);
-});
+// Live model status in the header
+async function pollHealth() {
+  const el = $("status"), text = $("status-text");
+  try {
+    const t0 = performance.now();
+    const h = await (await fetch("/health", { cache: "no-store" })).json();
+    const ok = h.status === "ok";
+    el.className = "status " + (ok ? "status-ok" : "status-off");
+    text.textContent = ok ? `Model online · ${Math.round(performance.now() - t0)} ms` : "Model offline";
+  } catch (e) {
+    el.className = "status status-off";
+    text.textContent = "Server unreachable";
+  }
+}
+pollHealth();
+setInterval(pollHealth, 15000);

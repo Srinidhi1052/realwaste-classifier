@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RealWaste Sorter</title>
+  <title>RealWaste Sorter · Real-time waste classification</title>
+  <meta name="description" content="Upload a photo of one waste item and a fine-tuned ResNet-18 suggests its RealWaste category in real time.">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
@@ -13,194 +15,231 @@
   "Metal": "#6b7785", "Miscellaneous Trash": "#8a6f9e", "Paper": "#c9a227",
   "Plastic": "#2f6fbd", "Textile Trash": "#c0567a", "Vegetation": "#2e8b57"} %}
 <body>
+  <script id="class-colours" type="application/json">{{ colours|tojson }}</script>
+
+  <!-- ===== Top bar ===== -->
   <header class="topbar">
-    <div class="brand">
-      <span class="logo" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 2c-.4 0-.8.2-1 .6L8.7 6.5l-1.6-.9 1.2 5 5-1.2-1.7-1L14 4.6l2 3.4 1.7-1L13 2.6c-.2-.4-.6-.6-1-.6zM5.2 10.9 2.6 15.4c-.4.7-.1 1.6.6 2 .2.1.5.2.7.2H9v2l3.6-3.6L9 12.4v2H6.2l1.6-2.7-2.6-.8zm13.1.4-1.7 1 1.6 2.7c.1.2.1.3 0 .5-.1.1-.2.2-.4.2h-4.6v-2L9.6 17.3l3.6 3.6v-2h4.9c1.2 0 2.1-.9 2.1-2.1 0-.4-.1-.7-.3-1l-1.6-4.5z"/></svg>
+    <a class="brand" href="/">
+      <img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="40" height="40">
+      <span>
+        <span class="brand-name">RealWaste Sorter</span>
+        <span class="brand-sub">Real-time waste classification</span>
       </span>
-      <div>
-        <div class="brand-name">RealWaste Sorter</div>
-        <div class="brand-sub">ResNet-18 · 9 waste categories</div>
-      </div>
-    </div>
-    <span class="status {{ 'status-ok' if not model_error else 'status-off' }}">
-      <span class="dot"></span>{{ 'Model ready' if not model_error else 'Model not loaded' }}
+    </a>
+    <nav class="nav">
+      <a href="#classify">Classify</a>
+      <a href="#model">Model</a>
+      <a href="#how">How it works</a>
+    </nav>
+    <span class="status {{ 'status-ok' if not model_error else 'status-off' }}" id="status" title="Live model status">
+      <span class="dot"></span><span id="status-text">{{ 'Model online' if not model_error else 'Model offline' }}</span>
     </span>
   </header>
 
-  <main class="wrap">
-    <section class="hero">
+  <main>
+    <!-- ===== Hero ===== -->
+    <section class="hero wrap">
       <div class="hero-text">
-        <span class="kicker">Deep learning · Image classification</span>
+        <span class="kicker">Deep learning · Computer vision</span>
         <h1>Which bin does it go in?</h1>
-        <p>Upload a photo of <strong>one</strong> waste item. A fine-tuned ResNet-18 suggests its category,
-        how confident it is, and how stable that confidence is across 12 views of your photo.</p>
-        <div class="hero-stats">
-          <div><strong>9</strong><span>categories</span></div>
-          <div><strong>ResNet-18</strong><span>ImageNet-pretrained</span></div>
-          <div><strong>CPU</strong><span>runs without a GPU</span></div>
+        <p>Drop in a photo of <strong>one</strong> waste item. A fine-tuned ResNet-18 names its category in
+          about a second, shows how confident it is, and how stable that confidence is across 12 views of your photo.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="#classify">Classify a photo</a>
+          <a class="btn btn-ghost" href="#model">See model results</a>
+        </div>
+        <div class="stats">
+          <div><strong>9</strong><span>waste categories</span></div>
+          {% if info.val_macro_f1 %}<div><strong>{{ info.val_macro_f1|pct }}%</strong><span>validation macro F1</span></div>{% endif %}
+          <div><strong>4,752</strong><span>RealWaste training photos</span></div>
+          <div><strong>CPU</strong><span>no GPU needed</span></div>
         </div>
       </div>
       <div class="hero-3d" id="hero3d" aria-hidden="true"></div>
     </section>
 
     {% if model_error %}
-      <div class="notice notice-info" role="status">
-        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
-        <div>
-          <strong>Classification is temporarily unavailable</strong>
-          <span>The service is running, but the trained model has not been deployed to this instance yet.
-          You can still explore the interface; predictions will be enabled as soon as the model is installed.</span>
+      <div class="wrap">
+        <div class="notice notice-info" role="status">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+          <div><strong>Classification is temporarily unavailable</strong>
+          <span>The service is running, but the trained model has not been deployed to this instance yet.</span></div>
         </div>
       </div>
     {% endif %}
 
-    <div class="grid">
-      <form class="card upload tilt" action="/predict" method="post" enctype="multipart/form-data" id="upload-form">
-        <div class="card-head">
-          <span class="step">1</span>
-          <h2>Choose a photo</h2>
-        </div>
-
-        <label class="dropzone" id="dropzone" for="image">
-          <input type="file" name="image" id="image" accept=".jpg,.jpeg,.png,.bmp,.webp">
-          <img id="preview" alt="Selected photo preview">
-          <div class="dz-empty" id="dz-empty">
-            <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path fill="currentColor" d="M19 7v2.99s-1.99.01-2 0V7h-3s.01-1.99 0-2h3V2h2v3h3v2h-3zm-3 4V8h-3V5H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-8h-3zM5 19l3-4 2 3 3-4 4 5H5z"/></svg>
-            <div class="dz-title">Drag a photo here or <u>browse</u></div>
-            <div class="dz-hint">JPG, PNG, BMP or WEBP · up to 10 MB</div>
-          </div>
-        </label>
-        <div class="file-name" id="file-name"></div>
-
-        <button type="submit" id="classify" class="btn" {{ 'disabled' if model_error }}>
-          <span class="btn-label">Classify</span>
-          <span class="spinner" aria-hidden="true"></span>
-        </button>
-
-        {% if samples %}
-        <div class="samples-head">
-          <span>No photo to hand? Try a real test image</span>
-          <span class="hint">held-out RealWaste test set · never seen in training</span>
-        </div>
-        <div class="samples" id="samples">
-          {% for s in samples %}
-            <button type="button" class="sample" data-src="{{ url_for('static', filename='samples/' + s.file) }}" data-name="{{ s.file }}">
-              <img src="{{ url_for('static', filename='samples/' + s.file) }}" alt="Test photo labelled {{ s.label }}" loading="lazy">
-              <span>{{ s.label }}</span>
-            </button>
-          {% endfor %}
-        </div>
-        {% endif %}
-      </form>
-
-      <section class="card result-card tilt" aria-live="polite">
-        <div class="card-head">
-          <span class="step">2</span>
-          <h2>Result</h2>
-        </div>
-
-        {% if error %}
-          <div class="notice notice-error">
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
-            <div><strong>Could not classify this input.</strong><span>{{ error }}</span></div>
-          </div>
-        {% endif %}
-
-        {% if result %}
-          {% set c = colours.get(result.label, "#2f7d4f") %}
-          <div class="result" style="--accent: {{ c }}">
-            <div class="result-top">
-              <img src="{{ preview }}" alt="Uploaded photo" class="thumb">
-              <div>
-                <div class="eyebrow">Prediction:</div>
-                <div class="label">{{ result.label }}</div>
-                <div class="file">{{ filename }}</div>
-                {% if true_label %}
-                  <div class="truth {{ 'truth-ok' if true_label == result.label else 'truth-bad' }}">
-                    True label: <strong>{{ true_label }}</strong> ·
-                    {{ 'correct' if true_label == result.label else 'incorrect' }}
-                  </div>
-                {% endif %}
-              </div>
+    <!-- ===== Classifier ===== -->
+    <section class="wrap section" id="classify">
+      <div class="grid">
+        <!-- Input -->
+        <form class="card" action="/predict" method="post" enctype="multipart/form-data" id="upload-form">
+          <div class="card-head">
+            <span class="step">1</span><h2>Choose a photo</h2>
+            <div class="tabs" role="tablist">
+              <button type="button" class="tab active" data-tab="upload" role="tab">Upload</button>
+              <button type="button" class="tab" data-tab="camera" role="tab">Camera</button>
             </div>
+          </div>
 
-            <div class="conf">
-              <div class="conf-row">
-                <span>Confidence: <strong>{{ "%.1f"|format(result.confidence * 100) }}%</strong></span>
-                {% if result.confidence >= 0.8 %}<span class="pill pill-good">High</span>
-                {% elif result.confidence >= 0.5 %}<span class="pill pill-mid">Medium</span>
-                {% else %}<span class="pill pill-low">Low – check the top 3</span>{% endif %}
+          <div class="pane" data-pane="upload">
+            <label class="dropzone" id="dropzone" for="image">
+              <input type="file" name="image" id="image" accept=".jpg,.jpeg,.png,.bmp,.webp">
+              <img id="preview" alt="Selected photo preview">
+              <div class="dz-empty">
+                <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M19 7v2.99s-1.99.01-2 0V7h-3s.01-1.99 0-2h3V2h2v3h3v2h-3zm-3 4V8h-3V5H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-8h-3zM5 19l3-4 2 3 3-4 4 5H5z"/></svg>
+                <div class="dz-title">Drop a photo here or <u>browse</u></div>
+                <div class="dz-hint">JPG, PNG, BMP or WEBP · up to 10 MB · classified instantly</div>
               </div>
+              <div class="scan" aria-hidden="true"></div>
+            </label>
+          </div>
+
+          <div class="pane" data-pane="camera" hidden>
+            <div class="camera">
+              <video id="video" autoplay playsinline muted></video>
+              <div class="camera-msg" id="camera-msg">Allow camera access to take a photo.</div>
+            </div>
+            <button type="button" class="btn btn-primary wide" id="snap">Take photo and classify</button>
+          </div>
+
+          <div class="file-name" id="file-name"></div>
+          <noscript><button type="submit" class="btn btn-primary wide">Classify</button></noscript>
+
+          {% if samples %}
+          <div class="samples-head">
+            <span>Or try a photo from the RealWaste test set</span>
+            <span class="hint">held out · never seen in training</span>
+          </div>
+          <div class="samples" id="samples">
+            {% for s in samples %}
+              <button type="button" class="sample" data-src="{{ url_for('static', filename='samples/' + s.file) }}" data-name="{{ s.file }}" title="{{ s.label }}">
+                <img src="{{ url_for('static', filename='samples/' + s.file) }}" alt="Test photo labelled {{ s.label }}" loading="lazy">
+                <span><i style="background: {{ colours.get(s.label, '#888') }}"></i>{{ s.label }}</span>
+              </button>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </form>
+
+        <!-- Result -->
+        <section class="card result-card" aria-live="polite">
+          <div class="card-head"><span class="step">2</span><h2>Result</h2>
+            <span class="latency" id="latency" hidden></span></div>
+
+          <div id="result-body">
+            {% if error %}
+              <div class="notice notice-error"><div><strong>Could not classify this input.</strong><span>{{ error }}</span></div></div>
+            {% elif result %}
+              {# Server-rendered result: used when JavaScript is off (and by the tests). #}
               {% set lo, hi = result.interval[result.label] %}
-              <div class="bar ci-bar">
-                <span class="fill" style="width: {{ result.confidence|pct }}%"></span>
-                <span class="ci" style="left: {{ lo|pct }}%; width: {{ ((hi - lo) * 100)|round(1) }}%"></span>
+              <div class="result" style="--accent: {{ colours.get(result.label, '#1f7a4d') }}">
+                <div class="result-top">
+                  <img src="{{ preview }}" alt="Uploaded photo" class="thumb">
+                  <div>
+                    <div class="eyebrow">Prediction:</div>
+                    <div class="label">{{ result.label }}</div>
+                    <div class="file">{{ filename }}</div>
+                    {% if result.true_label %}<div class="truth {{ 'truth-ok' if result.true_label == result.label else 'truth-bad' }}">True label: {{ result.true_label }}</div>{% endif %}
+                  </div>
+                </div>
+                <div class="conf"><div class="conf-row"><span>Confidence: <strong>{{ result.confidence|pct }}%</strong></span></div>
+                  <div class="bar"><span style="width: {{ result.confidence|pct }}%"></span></div>
+                  <div class="ci-text">95% interval across {{ result.n_views }} views: <strong>{{ lo|pct }}% – {{ hi|pct }}%</strong></div></div>
+                <div class="top3"><div class="eyebrow">Top 3 categories</div>
+                  {% for name, p in result.top3 %}<div class="t-row"><span class="t-name">{{ name }}</span><span class="t-pct">{{ p|pct }}%</span></div>{% endfor %}</div>
+                <div class="meta">Prediction time (CPU): <strong>{{ "%.0f"|format(result.time_ms) }} ms</strong></div>
               </div>
-              <div class="ci-text">
-                95% interval across {{ result.n_views }} views:
-                <strong>{{ lo|pct }}% – {{ hi|pct }}%</strong>
-                {% if hi - lo < 0.1 %}<span class="pill pill-good">Stable</span>
-                {% elif hi - lo < 0.3 %}<span class="pill pill-mid">Some variation</span>
-                {% else %}<span class="pill pill-low">Unstable</span>{% endif %}
-              </div>
-            </div>
-
-            {% if result.confidence < 0.6 or (hi - lo) >= 0.3 %}
-              <div class="notice notice-warn ood">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
-                <div><strong>Treat this result with caution</strong>
-                <span>The model is unsure about this photo. It may show something outside the 9 categories,
-                several items, or a scene unlike the landfill photos it was trained on.</span></div>
+            {% else %}
+              <div class="empty">
+                <div class="empty-art" aria-hidden="true">{% for name, col in colours.items() %}<span style="background: {{ col }}"></span>{% endfor %}</div>
+                <p>Choose, drop or photograph an item. The result appears here straight away, with the top 3
+                  categories and how sure the model is.</p>
               </div>
             {% endif %}
-
-            <div class="top3">
-              <div class="eyebrow">Top 3 categories</div>
-              {% for name, p in result.top3 %}
-                <div class="t-row">
-                  <span class="t-dot" style="background: {{ colours.get(name, '#888') }}"></span>
-                  <span class="t-name">{{ name }}</span>
-                  {% set lo, hi = result.interval[name] %}
-                  <span class="t-bar"><span style="width: {{ p|pct }}%; background: {{ colours.get(name, '#888') }}"></span><i class="t-ci" style="left: {{ lo|pct }}%; width: {{ ((hi - lo) * 100)|round(1) }}%" title="95% interval {{ lo|pct }}–{{ hi|pct }}%"></i></span>
-                  <span class="t-pct">{{ p|pct }}%</span>
-                </div>
-              {% endfor %}
-            </div>
-
-            <div class="meta">
-              <span>Prediction time (CPU): <strong>{{ "%.0f"|format(result.time_ms) }} ms</strong>
-                · interval: {{ "%.0f"|format(result.tta_ms) }} ms</span>
-              <a href="/" class="link">Try another photo</a>
-            </div>
           </div>
-        {% elif not error %}
-          <div class="empty">
-            <div class="empty-art" aria-hidden="true">
-              {% for name, col in colours.items() %}<span style="background: {{ col }}"></span>{% endfor %}
-            </div>
-            <p>Your result will appear here, with the top 3 categories and how confident the model is.</p>
-          </div>
-        {% endif %}
-      </section>
-    </div>
 
-    <section class="card categories">
-      <h2>The 9 categories it knows</h2>
-      <div class="chips">
-        {% for name, col in colours.items() %}
-          <span class="chip"><span class="t-dot" style="background: {{ col }}"></span>{{ name }}</span>
-        {% endfor %}
+          <div class="history" id="history" hidden>
+            <div class="eyebrow">Recent predictions</div>
+            <div class="history-list" id="history-list"></div>
+          </div>
+        </section>
       </div>
     </section>
 
-    <footer class="note">
-      <strong>What this is for:</strong> a student prototype that suggests one of 9 RealWaste categories
-      (Cardboard, Food Organics, Glass, Metal, Miscellaneous Trash, Paper, Plastic, Textile Trash, Vegetation) for a photo of a single item. It was trained on photos taken at a landfill,
-      so it can be wrong on household photos, mixed items or unusual lighting. It is guidance only and
-      does not replace your local council's recycling rules.
-    </footer>
+    <!-- ===== Model ===== -->
+    <section class="wrap section" id="model">
+      <div class="section-head">
+        <h2>The model behind it</h2>
+        <p>Trained and selected in Milestone 2 on the RealWaste dataset (Single, Iranmanesh &amp; Raad, 2023).</p>
+      </div>
+      <div class="cards-3">
+        <div class="card info">
+          <div class="info-icon"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 5h4v4H4zM10 5h4v4h-4zM16 5h4v4h-4zM7 15h4v4H7zM13 15h4v4h-4zM6 9v2h12V9h-2v1H8V9zM12 11v4h-2v-1h4v1h-2"/></svg></div>
+          <h3>ResNet-18, fine-tuned</h3>
+          <p>ImageNet-pretrained residual network with a new 9-class output layer.
+            Best configuration: <strong>{{ info.configuration or "—" }}</strong>.</p>
+        </div>
+        <div class="card info">
+          <div class="info-icon"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"/></svg></div>
+          <h3>RealWaste data</h3>
+          <p>4,752 photos of single items at a landfill, 9 classes. Stratified 70 / 15 / 15 split;
+            the test set is kept untouched for the final evaluation.</p>
+        </div>
+        <div class="card info">
+          <div class="info-icon"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M7 2v11h3v9l7-12h-4l4-8z"/></svg></div>
+          <h3>Runs on a CPU</h3>
+          <p>Images are resized to 224 × 224 and normalised exactly as in training, so the app gives the same
+            probabilities as the notebook.</p>
+        </div>
+      </div>
+      {% if info.val_macro_f1 %}
+      <div class="card table-card">
+        <table class="metrics">
+          <caption>Validation results (Milestone 2 · test set not used)</caption>
+          <thead><tr><th>Model</th><th>Accuracy</th><th>Macro precision</th><th>Macro recall</th><th>Macro F1</th></tr></thead>
+          <tbody>
+            {% if info.baseline_macro_f1 %}
+            <tr><td>Baseline CNN (from scratch)</td>
+              <td>{{ info.baseline_accuracy|pct }}%</td><td>—</td><td>—</td>
+              <td><span class="score score-low">{{ info.baseline_macro_f1|pct }}%</span></td></tr>
+            {% endif %}
+            <tr class="best"><td>ResNet-18 · {{ info.configuration }}</td>
+              <td>{{ info.val_accuracy|pct }}%</td>
+              <td>{{ info.val_macro_precision|pct if info.val_macro_precision else '—' }}{{ '%' if info.val_macro_precision }}</td>
+              <td>{{ info.val_macro_recall|pct if info.val_macro_recall else '—' }}{{ '%' if info.val_macro_recall }}</td>
+              <td><span class="score score-high">{{ info.val_macro_f1|pct }}%</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      <div class="chips">
+        {% for name, col in colours.items() %}<span class="chip"><i style="background: {{ col }}"></i>{{ name }}</span>{% endfor %}
+      </div>
+    </section>
+
+    <!-- ===== How it works ===== -->
+    <section class="wrap section" id="how">
+      <div class="section-head"><h2>How it works</h2>
+        <p>One request, four parts. Everything runs on this server; your photo is not stored.</p></div>
+      <ol class="pipeline">
+        <li><span class="p-num">1</span><strong>Browser</strong><span>You upload, drop or photograph an item. The page sends it to the server.</span><code>templates/index.html</code></li>
+        <li><span class="p-num">2</span><strong>Flask route</strong><span><code>POST /api/predict</code> checks the request and returns JSON.</span><code>app.py</code></li>
+        <li><span class="p-num">3</span><strong>Inference module</strong><span>Validates the file, resizes to 224 × 224, normalises, runs the model.</span><code>inference.py</code></li>
+        <li><span class="p-num">4</span><strong>Model</strong><span>Exported weights, label order and config from the Colab notebook.</span><code>model/</code></li>
+      </ol>
+    </section>
   </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand"><img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="28" height="28"> RealWaste Sorter</div>
+      <p><strong>What this is for:</strong> a student prototype (MSc Data Science, Deep Learning Applications) that suggests
+        one of 9 RealWaste categories for a photo of a single item. It was trained on landfill photos, so it can be wrong on
+        household photos, mixed items or unusual lighting. It is guidance only — always check your local council's recycling rules.</p>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="alert" hidden></div>
   <script src="{{ url_for('static', filename='app.js') }}"></script>
   <script type="module" src="{{ url_for('static', filename='scene3d.js') }}"></script>
 </body>

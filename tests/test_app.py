@@ -66,3 +66,32 @@ def test_fake_image_gives_message(client):
                            content_type="multipart/form-data")
     assert response.status_code == 400
     assert b"could not be read as an image" in response.data
+
+
+# ---- JSON API used by the real-time page ----
+def test_api_predict_returns_json(client):
+    response = client.post("/api/predict", data={"image": (make_jpeg(), "item.jpg")},
+                           content_type="multipart/form-data")
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["label"] in body["probabilities"]
+    assert abs(sum(body["probabilities"].values()) - 1) < 1e-4
+    assert len(body["top3"]) == 3 and body["n_views"] == 12
+
+
+def test_api_wrong_file_type_is_a_message_not_a_crash(client):
+    response = client.post("/api/predict", data={"image": (io.BytesIO(b"hello"), "notes.txt")},
+                           content_type="multipart/form-data")
+    assert response.status_code == 400
+    assert "not a supported image type" in response.get_json()["error"]
+
+
+def test_api_no_file(client):
+    response = client.post("/api/predict", data={}, content_type="multipart/form-data")
+    assert response.status_code == 400
+    assert "Please choose an image file" in response.get_json()["error"]
+
+
+def test_health(client):
+    body = client.get("/health").get_json()
+    assert body["status"] == "ok"

@@ -5,8 +5,8 @@ and reports accuracy, macro F1, per-class recall and what the model predicts, on
 validation images (default) or the held-out test images (--split test).
 
 Usage:
-    git clone --depth 1 https://github.com/sam-single/realwaste /tmp/rw
-    python scripts/evaluate_model.py --data /tmp/rw/RealWaste [--split test]
+    git clone --depth 1 https://github.com/sam-single/realwaste /tmp/realwaste
+    python scripts/evaluate_model.py --data /tmp/realwaste/RealWaste [--split test]
 
 Results are written to results/evaluation_<split>.txt and printed.
 """
@@ -44,7 +44,7 @@ def milestone2_split(data_dir: Path, class_names):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", default="/tmp/rw/RealWaste")
+    ap.add_argument("--data", default="/tmp/realwaste/RealWaste")
     ap.add_argument("--split", default="val", choices=["train", "val", "test"])
     ap.add_argument("--limit", type=int, default=0, help="max images per class (0 = all)")
     args = ap.parse_args()

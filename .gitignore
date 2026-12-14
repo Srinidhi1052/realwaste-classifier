@@ -5,3 +5,4 @@ __pycache__/
 .app.pid
 app.log
 app.err.log
+m2_outputs/
