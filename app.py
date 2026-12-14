@@ -7,6 +7,7 @@ Routes
   GET  /health       model status for the live badge in the header
 """
 import base64
+import json
 import os
 import time
 from pathlib import Path
@@ -27,6 +28,15 @@ except FileNotFoundError as err:  # model/ not filled yet: start anyway and say 
     print("WARNING:", MODEL_ERROR)
 
 SAMPLE_DIR = Path(__file__).resolve().parent / "static" / "samples"
+METRICS_FILE = Path(__file__).resolve().parent / "model" / "metrics.json"
+
+
+def metrics():
+    """Milestone 2 validation and test results shown on the dashboard (model/metrics.json)."""
+    try:
+        return json.loads(METRICS_FILE.read_text())
+    except (OSError, ValueError):
+        return {}
 
 
 def model_info():
@@ -60,7 +70,7 @@ def pct(value):
 
 def page(status=200, **kwargs):
     return render_template("index.html", classes=CLASSES, model_error=MODEL_ERROR,
-                           info=model_info(), samples=samples(), **kwargs), status
+                           info=model_info(), samples=samples(), metrics=metrics(), **kwargs), status
 
 
 def classify(upload):

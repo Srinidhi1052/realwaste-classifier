@@ -1,22 +1,33 @@
-// Real-time front end: every photo (upload, drop, camera or sample) is classified straight away
-// through POST /api/predict, and the result card is updated without reloading the page.
+// RealWaste Sorter front end. Nothing is classified automatically: only the
+// "Classify image" button or a click on a test photo sends a photo to POST /api/predict.
 const COLOURS = JSON.parse(document.getElementById("class-colours").textContent);
+const METRICS = JSON.parse(document.getElementById("model-metrics").textContent || "{}") || {};
 const $ = (id) => document.getElementById(id);
 const input = $("image"), zone = $("dropzone"), preview = $("preview");
-const fileBar = $("file-bar"), classifyBtn = $("classify-btn");
-let selected = null;   // the photo waiting to be classified
-const resultBody = $("result-body"), latency = $("latency"), toast = $("toast");
-const historyBox = $("history"), historyList = $("history-list");
-const pct = (v) => (v * 100).toFixed(1);
+const fileBar = $("file-bar"), classifyBtn = $("classify-btn"), resultBody = $("result-body");
+const latency = $("latency"), toast = $("toast");
+const pct = (v, d = 1) => (v * 100).toFixed(d);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const colour = (n) => COLOURS[n] || "#64748b";
+let selected = null;
 
 function showToast(msg) {
-  toast.textContent = msg;
-  toast.hidden = false;
-  clearTimeout(showToast.t);
-  showToast.t = setTimeout(() => { toast.hidden = true; }, 4200);
+  toast.textContent = msg; toast.hidden = false;
+  clearTimeout(showToast.t); showToast.t = setTimeout(() => { toast.hidden = true; }, 4000);
 }
 
+/* ---------------- views ---------------- */
+function showView(name) {
+  document.querySelectorAll(".nav-tab").forEach((t) => t.classList.toggle("active", t.dataset.view === name));
+  $("view-classify").hidden = name !== "classify";
+  $("view-dashboard").hidden = name !== "dashboard";
+  if (name === "dashboard") renderDashboard();
+  history.replaceState(null, "", name === "dashboard" ? "#dashboard" : location.pathname);
+}
+document.querySelectorAll(".nav-tab").forEach((t) => t.addEventListener("click", () => showView(t.dataset.view)));
+if (location.hash === "#dashboard") showView("dashboard");
+
+/* ---------------- choosing a photo ---------------- */
 function selectFile(file) {
   if (!file) return;
   selected = file;
@@ -24,120 +35,27 @@ function selectFile(file) {
   const url = isImage ? URL.createObjectURL(file) : "";
   preview.src = url;
   zone.classList.toggle("has-file", isImage);
-  $("file-thumb").src = url || "";
+  $("file-thumb").src = url;
   $("file-thumb").style.visibility = isImage ? "visible" : "hidden";
   $("file-name").textContent = file.name;
   $("file-size").textContent = `${(file.size / 1024 / 1024).toFixed(2)} MB · ready to classify`;
   fileBar.hidden = false;
   classifyBtn.disabled = false;
-  classifyBtn.focus({ preventScroll: true });
 }
 
 function clearFile() {
-  selected = null;
-  input.value = "";
+  selected = null; input.value = "";
   preview.removeAttribute("src");
   zone.classList.remove("has-file");
-  fileBar.hidden = true;
-  classifyBtn.disabled = true;
+  fileBar.hidden = true; classifyBtn.disabled = true;
   document.querySelectorAll(".sample").forEach((b) => b.classList.remove("active"));
 }
 
-function skeleton() {
-  resultBody.innerHTML = `<div class="skeleton"><div class="sk-img"></div><div style="width:60%"></div>
-    <div></div><div style="width:85%"></div><div style="width:70%"></div></div>`;
-}
-
-function renderError(message) {
-  resultBody.innerHTML = `<div class="notice notice-error"><div><strong>Could not classify this input.</strong>
-    <span>${esc(message)}</span></div></div>`;
-}
-
-function renderResult(r, imgUrl, name) {
-  const c = COLOURS[r.label] || "#148a56";
-  const [lo, hi] = r.interval[r.label];
-  const width = hi - lo;
-  const level = r.confidence >= 0.8 ? ["pill-good", "High"] : r.confidence >= 0.5 ? ["pill-mid", "Medium"] : ["pill-low", "Low – check the top 3"];
-  const stab = width < 0.1 ? ["pill-good", "Stable"] : width < 0.3 ? ["pill-mid", "Some variation"] : ["pill-low", "Unstable"];
-  const truth = r.true_label
-    ? `<div class="truth ${r.true_label === r.label ? "truth-ok" : "truth-bad"}">True label: ${esc(r.true_label)} · ${r.true_label === r.label ? "correct" : "incorrect"}</div>` : "";
-  const caution = (r.confidence < 0.6 || width >= 0.3)
-    ? `<div class="notice notice-warn"><div><strong>Treat this result with caution</strong><span>The model is unsure about this photo.
-       It may show something outside the 9 categories, several items, or a scene unlike the landfill photos it learned from.</span></div></div>` : "";
-  const rows = r.top3.map(([n, p]) => {
-    const [l, h] = r.interval[n];
-    return `<div class="t-row"><span class="t-dot" style="background:${COLOURS[n] || "#888"}"></span><span class="t-name">${esc(n)}</span>
-      <span class="t-bar"><span style="width:0;background:${COLOURS[n] || "#888"}" data-w="${pct(p)}"></span>
-      <i class="t-ci" style="left:${pct(l)}%;width:${pct(h - l)}%" title="95% interval ${pct(l)}–${pct(h)}%"></i></span>
-      <span class="t-pct">${pct(p)}%</span></div>`;
-  }).join("");
-  resultBody.innerHTML = `
-    <div class="result" style="--accent:${c}">
-      <div class="result-top">
-        <img src="${imgUrl}" alt="Uploaded photo" class="thumb">
-        <div><div class="eyebrow">Prediction</div><div class="label">${esc(r.label)}</div>
-          <div class="file">${esc(name)}</div>${truth}</div>
-      </div>
-      <div class="conf">
-        <div class="conf-row"><span>Confidence <strong>${pct(r.confidence)}%</strong></span><span class="pill ${level[0]}">${level[1]}</span></div>
-        <div class="bar"><span style="width:0" data-w="${pct(r.confidence)}"></span><span class="ci" style="left:${pct(lo)}%;width:${pct(width)}%"></span></div>
-        <div class="ci-text">95% interval across ${r.n_views} views of your photo: <strong>${pct(lo)}% – ${pct(hi)}%</strong>
-          <span class="pill ${stab[0]}">${stab[1]}</span></div>
-      </div>
-      ${caution}
-      <div class="top3"><div class="eyebrow">Top 3 categories</div>${rows}</div>
-      <div class="meta"><span>Model time on CPU: <strong>${r.time_ms.toFixed(0)} ms</strong> · interval: ${r.tta_ms.toFixed(0)} ms</span>
-        <span>Check local recycling rules before you bin it.</span></div>
-    </div>`;
-  requestAnimationFrame(() => resultBody.querySelectorAll("[data-w]").forEach((el) => { el.style.width = el.dataset.w + "%"; }));
-}
-
-function addHistory(r, imgUrl) {
-  historyBox.hidden = false;
-  const item = document.createElement("div");
-  item.className = "h-item";
-  item.innerHTML = `<img src="${imgUrl}" alt="" style="border-color:${COLOURS[r.label] || "#ccc"}"><b>${esc(r.label)}</b>${pct(r.confidence)}%`;
-  historyList.prepend(item);
-  while (historyList.children.length > 8) historyList.lastChild.remove();
-}
-
-async function classify(file) {
-  if (!file) { showToast("Please add a photo first, then press Classify image."); return; }
-  const imgUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : "";
-  zone.classList.add("busy");
-  classifyBtn.classList.add("loading");
-  classifyBtn.disabled = true;
-  classifyBtn.querySelector(".btn-label").lastChild.textContent = "Classifying…";
-  skeleton();
-  latency.hidden = true;
-  const form = new FormData();
-  form.append("image", file, file.name);
-  const t0 = performance.now();
-  try {
-    const res = await fetch("/api/predict", { method: "POST", body: form });
-    const data = await res.json().catch(() => ({ error: "The server returned an unexpected response." }));
-    if (!res.ok) { renderError(data.error); showToast(data.error); return; }
-    renderResult(data, imgUrl, file.name);
-    addHistory(data, imgUrl);
-    latency.textContent = `${Math.round(performance.now() - t0)} ms round trip`;
-    latency.hidden = false;
-  } catch (err) {
-    renderError("Could not reach the server. Check that the app is still running.");
-  } finally {
-    zone.classList.remove("busy");
-    classifyBtn.classList.remove("loading");
-    classifyBtn.disabled = !selected;
-    classifyBtn.querySelector(".btn-label").lastChild.textContent = "Classify image";
-  }
-}
-
-// Upload, browse and drag-and-drop: these only select the photo
 classifyBtn.disabled = true;
 input.addEventListener("change", () => selectFile(input.files[0]));
-$("browse").addEventListener("click", () => input.click());
-$("change-file").addEventListener("click", () => input.click());
+$("browse").addEventListener("click", (e) => { e.stopPropagation(); input.click(); });
+zone.addEventListener("click", () => { if (!zone.classList.contains("has-file")) input.click(); });
 $("clear-file").addEventListener("click", clearFile);
-zone.addEventListener("click", (e) => { if (!zone.classList.contains("has-file") && !e.target.closest("button")) input.click(); });
 let dragDepth = 0;
 zone.addEventListener("dragenter", (e) => { e.preventDefault(); dragDepth++; zone.classList.add("drag"); });
 zone.addEventListener("dragover", (e) => e.preventDefault());
@@ -146,50 +64,188 @@ zone.addEventListener("drop", (e) => {
   e.preventDefault(); dragDepth = 0; zone.classList.remove("drag");
   if (e.dataTransfer.files.length) selectFile(e.dataTransfer.files[0]);
 });
-// stop the browser opening a photo dropped just outside the box
 ["dragover", "drop"].forEach((t) => window.addEventListener(t, (e) => { if (!zone.contains(e.target)) e.preventDefault(); }));
 
-// The Classify image button
 $("upload-form").addEventListener("submit", (e) => { e.preventDefault(); classify(selected); });
 
-// Real test-set photos: select, then the user presses Classify image
+// A click on a test photo selects it AND classifies it straight away.
 document.querySelectorAll(".sample").forEach((btn) => btn.addEventListener("click", async () => {
+  if (classifyBtn.classList.contains("loading")) return;
   document.querySelectorAll(".sample").forEach((b) => b.classList.toggle("active", b === btn));
   const blob = await (await fetch(btn.dataset.src)).blob();
-  document.querySelector('.tab[data-tab="upload"]').click();
+  selectTab("upload");
   selectFile(new File([blob], btn.dataset.name, { type: blob.type || "image/jpeg" }));
-  zone.scrollIntoView({ behavior: "smooth", block: "center" });
+  classify(selected);
 }));
 
-// Upload / Camera tabs
+/* ---------------- classifying ---------------- */
+function skeleton() {
+  resultBody.innerHTML = `<div class="skeleton"><div class="sk-img"></div><div style="width:60%"></div><div></div><div style="width:80%"></div></div>`;
+}
+
+async function classify(file) {
+  if (!file) { showToast("Add a photo first, then press Classify image."); return; }
+  const imgUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : "";
+  zone.classList.add("busy");
+  classifyBtn.classList.add("loading"); classifyBtn.disabled = true;
+  classifyBtn.querySelector(".btn-label").textContent = "Classifying…";
+  skeleton(); latency.hidden = true;
+  const form = new FormData();
+  form.append("image", file, file.name);
+  const t0 = performance.now();
+  try {
+    const res = await fetch("/api/predict", { method: "POST", body: form });
+    const data = await res.json().catch(() => ({ error: "The server returned an unexpected response." }));
+    if (!res.ok) { renderError(data.error); return; }
+    renderResult(data, imgUrl, file.name);
+    const round = Math.round(performance.now() - t0);
+    latency.textContent = `${round} ms round trip`; latency.hidden = false;
+    addHistory(data, file, imgUrl);
+  } catch (err) {
+    renderError("Could not reach the server. Check that the app is still running.");
+  } finally {
+    zone.classList.remove("busy");
+    classifyBtn.classList.remove("loading"); classifyBtn.disabled = !selected;
+    classifyBtn.querySelector(".btn-label").textContent = "Classify image";
+  }
+}
+
+function renderError(message) {
+  resultBody.innerHTML = `<div class="notice notice-error"><div><strong>Could not classify this input.</strong><span>${esc(message)}</span></div></div>`;
+}
+
+function renderResult(r, imgUrl, name) {
+  const c = colour(r.label);
+  const [lo, hi] = r.interval[r.label];
+  const width = hi - lo;
+  const level = r.confidence >= 0.8 ? ["pill-good", "High confidence"] : r.confidence >= 0.6 ? ["pill-mid", "Medium confidence"] : ["pill-low", "Low confidence"];
+  const stab = width < 0.1 ? ["pill-good", "Stable"] : width < 0.3 ? ["pill-mid", "Some variation"] : ["pill-low", "Unstable"];
+  const truth = r.true_label
+    ? `<div class="truth ${r.true_label === r.label ? "truth-ok" : "truth-bad"}">True label: ${esc(r.true_label)} · ${r.true_label === r.label ? "correct" : "incorrect"}</div>` : "";
+  const caution = (r.confidence < 0.6 || width >= 0.3)
+    ? `<div class="notice notice-warn"><div><strong>Treat this result with caution</strong><span>The model is unsure. The photo may show something outside the 9 categories, several items, or a scene unlike the landfill photos it learned from. Check the top 3.</span></div></div>` : "";
+  const rows = r.top3.map(([n, p]) => `<div class="t-row"><span class="t-dot" style="background:${colour(n)}"></span><span>${esc(n)}</span>
+      <span class="t-bar"><span style="width:0;background:${colour(n)}" data-w="${pct(p)}"></span></span><span class="t-pct">${pct(p)}%</span></div>`).join("");
+  resultBody.innerHTML = `
+    <div class="result" style="--accent:${c}">
+      <div class="result-top"><img src="${imgUrl}" alt="Classified photo" class="thumb">
+        <div><div class="eyebrow">Prediction</div><div class="label">${esc(r.label)}</div><div class="file">${esc(name)}</div>${truth}</div></div>
+      <div class="conf">
+        <div class="conf-row"><span>Confidence <strong>${pct(r.confidence)}%</strong></span><span class="pill ${level[0]}">${level[1]}</span></div>
+        <div class="bar"><span style="width:0" data-w="${pct(r.confidence)}"></span><span class="ci" style="left:${pct(lo)}%;width:${pct(width)}%"></span></div>
+        <div class="ci-text">95% interval over ${r.n_views} views: <strong>${pct(lo)}% – ${pct(hi)}%</strong><span class="pill ${stab[0]}">${stab[1]}</span></div>
+      </div>
+      ${caution}
+      <div class="top3"><div class="eyebrow">Top 3 categories</div>${rows}</div>
+      <div class="meta"><span>Model time on CPU: <strong>${r.time_ms.toFixed(0)} ms</strong></span><span>Check local recycling rules before you bin it.</span></div>
+    </div>`;
+  requestAnimationFrame(() => resultBody.querySelectorAll("[data-w]").forEach((el) => { el.style.width = el.dataset.w + "%"; }));
+}
+
+/* ---------------- history (kept in this browser) ---------------- */
+const KEY = "realwaste-history";
+function loadHistory() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } }
+function saveHistory(h) { try { localStorage.setItem(KEY, JSON.stringify(h.slice(0, 60))); } catch (e) { /* storage full or blocked */ } }
+let HISTORY = loadHistory();
+
+function thumbOf(imgUrl) {
+  return new Promise((resolve) => {
+    if (!imgUrl) return resolve("");
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas"); c.width = c.height = 72;
+      const s = Math.min(img.width, img.height);
+      c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 72, 72);
+      resolve(c.toDataURL("image/jpeg", 0.7));
+    };
+    img.onerror = () => resolve("");
+    img.src = imgUrl;
+  });
+}
+
+async function addHistory(r, file, imgUrl) {
+  HISTORY.unshift({ name: file.name, label: r.label, conf: r.confidence, ms: r.time_ms, at: Date.now(), thumb: await thumbOf(imgUrl) });
+  saveHistory(HISTORY); updateCount();
+}
+function updateCount() { const n = $("nav-count"); n.textContent = HISTORY.length; n.hidden = HISTORY.length === 0; }
+$("clear-history").addEventListener("click", () => { HISTORY = []; saveHistory(HISTORY); updateCount(); renderDashboard(); showToast("History cleared."); });
+updateCount();
+
+/* ---------------- dashboard ---------------- */
+function hbars(el, items, max = 1, fmt = (v) => pct(v) + "%") {
+  if (!items.length) { el.innerHTML = `<div class="empty-chart">No predictions yet.</div>`; return; }
+  el.innerHTML = items.map((it) => `<div class="hb${it.chosen ? " chosen" : ""}"><span class="hb-name" title="${esc(it.name)}"><i style="background:${it.colour}"></i>${esc(it.name)}</span>
+    <span class="hb-track"><span style="background:${it.colour}" data-w="${(it.value / max) * 100}"></span></span><span class="hb-val">${fmt(it.value)}</span></div>`).join("");
+  requestAnimationFrame(() => el.querySelectorAll("[data-w]").forEach((s) => { s.style.width = s.dataset.w + "%"; }));
+}
+
+function renderDashboard() {
+  const h = HISTORY, n = h.length;
+  $("s-count").textContent = n;
+  $("s-count-sub").textContent = n ? `last at ${new Date(h[0].at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "none yet";
+  const avgConf = n ? h.reduce((a, x) => a + x.conf, 0) / n : 0;
+  $("s-conf").textContent = n ? pct(avgConf) + "%" : "–";
+  $("s-conf-sub").textContent = n ? `${h.filter((x) => x.conf < 0.6).length} low-confidence result(s)` : " ";
+  $("s-speed").textContent = n ? Math.round(h.reduce((a, x) => a + x.ms, 0) / n) + " ms" : "–";
+  const counts = {};
+  h.forEach((x) => { counts[x.label] = (counts[x.label] || 0) + 1; });
+  const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  $("s-top").textContent = sorted.length ? sorted[0][0] : "–";
+  $("s-top-sub").textContent = sorted.length ? `${sorted[0][1]} of ${n} photos` : " ";
+
+  hbars($("chart-categories"), sorted.map(([name, c]) => ({ name, value: c, colour: colour(name) })),
+    sorted.length ? sorted[0][1] : 1, (v) => String(v));
+
+  const recent = h.slice(0, 24).reverse();
+  const colEl = $("chart-confidence");
+  colEl.innerHTML = recent.length
+    ? recent.map((x) => `<div class="col ${x.conf >= 0.8 ? "c-high" : x.conf >= 0.6 ? "c-mid" : "c-low"}" data-h="${pct(x.conf)}" data-tip="${esc(x.label)} · ${pct(x.conf)}%"></div>`).join("")
+    : `<div class="empty-chart" style="width:100%">No predictions yet.</div>`;
+  requestAnimationFrame(() => colEl.querySelectorAll("[data-h]").forEach((c) => { c.style.height = c.dataset.h + "%"; }));
+
+  const models = (METRICS.models || []).map((m) => ({ name: m.name.replace("ResNet-18 ", ""), value: m.macro_f1, chosen: m.chosen,
+    colour: m.chosen ? "linear-gradient(90deg,#4f46e5,#0891b2)" : "#a5b4fc" }));
+  hbars($("chart-models"), models);
+  const pcs = Object.entries(METRICS.per_class_f1 || {}).sort((a, b) => b[1] - a[1]).map(([name, v]) => ({ name, value: v, colour: colour(name) }));
+  hbars($("chart-classes"), pcs);
+
+  $("history-body").innerHTML = h.map((x) => `<tr>
+      <td><div class="h-photo">${x.thumb ? `<img src="${x.thumb}" alt="">` : ""}<span title="${esc(x.name)}">${esc(x.name)}</span></div></td>
+      <td><span class="badge"><i style="background:${colour(x.label)}"></i>${esc(x.label)}</span></td>
+      <td><span class="pill ${x.conf >= 0.8 ? "pill-good" : x.conf >= 0.6 ? "pill-mid" : "pill-low"}">${pct(x.conf)}%</span></td>
+      <td>${Math.round(x.ms)} ms</td>
+      <td>${new Date(x.at).toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</td></tr>`).join("");
+  $("history-empty").hidden = n > 0;
+}
+
+/* ---------------- upload / camera tabs ---------------- */
 let stream = null;
 async function startCamera() {
   const msg = $("camera-msg");
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-    $("video").srcObject = stream;
-    msg.hidden = true;
+    $("video").srcObject = stream; msg.hidden = true;
   } catch (e) {
-    msg.hidden = false;
-    msg.textContent = "Camera not available here. Use Upload instead, or allow camera access in your browser.";
+    msg.hidden = false; msg.textContent = "Camera not available here. Use Upload instead, or allow camera access.";
   }
 }
 function stopCamera() { if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } }
-document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => {
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
-  document.querySelectorAll(".pane").forEach((p) => { p.hidden = p.dataset.pane !== tab.dataset.tab; });
-  if (tab.dataset.tab === "camera") startCamera(); else stopCamera();
-}));
+function selectTab(name) {
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
+  document.querySelectorAll(".pane").forEach((p) => { p.hidden = p.dataset.pane !== name; });
+  if (name === "camera") startCamera(); else stopCamera();
+}
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => selectTab(t.dataset.tab)));
 $("snap").addEventListener("click", () => {
   const video = $("video");
   if (!stream || !video.videoWidth) { showToast("The camera is not ready yet."); return; }
   const canvas = document.createElement("canvas");
   canvas.width = video.videoWidth; canvas.height = video.videoHeight;
   canvas.getContext("2d").drawImage(video, 0, 0);
-  canvas.toBlob((blob) => { selectFile(new File([blob], `camera-${Date.now()}.jpg`, { type: "image/jpeg" })); document.querySelector('.tab[data-tab="upload"]').click(); }, "image/jpeg", 0.92);
+  canvas.toBlob((blob) => { selectTab("upload"); selectFile(new File([blob], `camera-${Date.now()}.jpg`, { type: "image/jpeg" })); }, "image/jpeg", 0.92);
 });
 
-// Live model status in the header
+/* ---------------- live model status ---------------- */
 async function pollHealth() {
   const el = $("status"), text = $("status-text");
   try {
@@ -198,10 +254,7 @@ async function pollHealth() {
     const ok = h.status === "ok";
     el.className = "status " + (ok ? "status-ok" : "status-off");
     text.textContent = ok ? `Model online · ${Math.round(performance.now() - t0)} ms` : "Model offline";
-  } catch (e) {
-    el.className = "status status-off";
-    text.textContent = "Server unreachable";
-  }
+  } catch (e) { el.className = "status status-off"; text.textContent = "Server unreachable"; }
 }
 pollHealth();
-setInterval(pollHealth, 15000);
+setInterval(pollHealth, 20000);

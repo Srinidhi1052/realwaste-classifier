@@ -1,0 +1,14 @@
+{
+  "source": "Milestone 2 fine_tuning_results.csv and per_class_validation_best.csv; test set via scripts/evaluate_model.py --split test",
+  "models": [
+    {"name": "Baseline CNN", "macro_f1": 0.5636, "accuracy": 0.6059},
+    {"name": "ResNet-18 A: classifier only", "macro_f1": 0.6921, "accuracy": 0.7055},
+    {"name": "ResNet-18 B: layer4 + classifier", "macro_f1": 0.8994, "accuracy": 0.9018},
+    {"name": "ResNet-18 C: layer3 + layer4 + classifier", "macro_f1": 0.9024, "accuracy": 0.9004, "chosen": true}
+  ],
+  "per_class_f1": {
+    "Cardboard": 0.9371, "Food Organics": 0.9516, "Glass": 0.896, "Metal": 0.8941,
+    "Miscellaneous Trash": 0.8112, "Paper": 0.9459, "Plastic": 0.8769, "Textile Trash": 0.8602, "Vegetation": 0.9481
+  },
+  "test": {"accuracy": 0.8962, "macro_f1": 0.9051, "images": 713}
+}

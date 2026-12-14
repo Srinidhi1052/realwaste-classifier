@@ -1,6 +1,12 @@
 # RealWaste Sorter – household waste classification
 
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Srinidhi1052/realwaste-classifier?quickstart=1)
+<p align="center">
+  <a href="https://codespaces.new/Srinidhi1052/realwaste-classifier?quickstart=1">
+    <img src="https://github.com/codespaces/badge.svg" alt="Open in GitHub Codespaces" height="48">
+  </a>
+  <br>
+  <b>▶ Click the button above</b>: the codespace installs everything, starts the app and opens the web page by itself (first start takes about 3 minutes).
+</p>
 
 **Bosukonda Sai Srinidhi (A00101948) · MSc Data Science · Deep Learning Applications · Milestone 3**
 
