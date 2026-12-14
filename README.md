@@ -43,6 +43,7 @@ Windows users can also double-click `Start RealWaste Sorter.bat`.
 python scripts/parity_check.py       # notebook vs app probabilities, 3 dp, + CPU time per prediction
 python -m pytest -v                  # web app tests, including invalid inputs
 python scripts/evaluate_model.py --split test   # accuracy / macro F1 of the deployed model
+python scripts/unseen_inputs.py      # photos NOT from RealWaste (Wikimedia Commons)
 ```
 
 Results are written to `results/`.
