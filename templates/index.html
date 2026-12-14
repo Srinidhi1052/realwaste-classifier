@@ -42,10 +42,9 @@
       <div class="hero-text">
         <span class="kicker">Deep learning · Computer vision</span>
         <h1>Which bin does it go in?</h1>
-        <p>Drop in a photo of <strong>one</strong> waste item. A fine-tuned ResNet-18 names its category in
-          about a second, shows how confident it is, and how stable that confidence is across 12 views of your photo.</p>
+        <p>Upload or drag in a photo of <strong>one</strong> waste item, press <strong>Classify</strong>, and a fine-tuned ResNet-18 names its category in about a second, with an honest confidence score.</p>
         <div class="hero-cta">
-          <a class="btn btn-primary" href="#classify">Classify a photo</a>
+          <a class="btn btn-primary" href="#classify">Classify an image</a>
           <a class="btn btn-ghost" href="#model">See model results</a>
         </div>
         <div class="stats">
@@ -72,26 +71,43 @@
     <section class="wrap section" id="classify">
       <div class="grid">
         <!-- Input -->
-        <form class="card" action="/predict" method="post" enctype="multipart/form-data" id="upload-form">
+        <form class="card input-card" action="/predict" method="post" enctype="multipart/form-data" id="upload-form">
           <div class="card-head">
-            <span class="step">1</span><h2>Choose a photo</h2>
-            <div class="tabs" role="tablist">
-              <button type="button" class="tab active" data-tab="upload" role="tab">Upload</button>
-              <button type="button" class="tab" data-tab="camera" role="tab">Camera</button>
-            </div>
+            <span class="step">1</span>
+            <div><h2>Add a photo</h2><p class="card-sub">One waste item per photo works best</p></div>
+          </div>
+
+          <div class="tabs" role="tablist">
+            <button type="button" class="tab active" data-tab="upload" role="tab">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M5 20h14v-2H5v2zm0-10h4v6h6v-6h4l-7-7-7 7z"/></svg>Upload</button>
+            <button type="button" class="tab" data-tab="camera" role="tab">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M9 3 7.2 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>Camera</button>
           </div>
 
           <div class="pane" data-pane="upload">
-            <label class="dropzone" id="dropzone" for="image">
-              <input type="file" name="image" id="image" accept=".jpg,.jpeg,.png,.bmp,.webp">
+            <div class="dropzone" id="dropzone">
+              <input type="file" name="image" id="image" accept=".jpg,.jpeg,.png,.bmp,.webp" aria-label="Choose an image file">
               <img id="preview" alt="Selected photo preview">
               <div class="dz-empty">
-                <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M19 7v2.99s-1.99.01-2 0V7h-3s.01-1.99 0-2h3V2h2v3h3v2h-3zm-3 4V8h-3V5H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-8h-3zM5 19l3-4 2 3 3-4 4 5H5z"/></svg>
-                <div class="dz-title">Drop a photo here or <u>browse</u></div>
-                <div class="dz-hint">JPG, PNG, BMP or WEBP · up to 10 MB · classified instantly</div>
+                <div class="dz-icon"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg></div>
+                <div class="dz-title">Drag &amp; drop your photo here</div>
+                <div class="dz-or"><span>or</span></div>
+                <button type="button" class="btn btn-outline" id="browse">
+                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>Browse files</button>
+                <div class="dz-hint">JPG, PNG, BMP or WEBP · max 10 MB</div>
               </div>
+              <div class="drop-overlay" aria-hidden="true"><span>Release to add your photo</span></div>
               <div class="scan" aria-hidden="true"></div>
-            </label>
+            </div>
+
+            <div class="file-bar" id="file-bar" hidden>
+              <img id="file-thumb" alt="">
+              <div class="file-meta"><strong id="file-name"></strong><span id="file-size"></span></div>
+              <button type="button" class="icon-btn" id="change-file" title="Choose another photo">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg></button>
+              <button type="button" class="icon-btn" id="clear-file" title="Remove photo">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button>
+            </div>
           </div>
 
           <div class="pane" data-pane="camera" hidden>
@@ -99,16 +115,20 @@
               <video id="video" autoplay playsinline muted></video>
               <div class="camera-msg" id="camera-msg">Allow camera access to take a photo.</div>
             </div>
-            <button type="button" class="btn btn-primary wide" id="snap">Take photo and classify</button>
+            <button type="button" class="btn btn-outline wide" id="snap">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="currentColor"/></svg>Capture photo</button>
           </div>
 
-          <div class="file-name" id="file-name"></div>
-          <noscript><button type="submit" class="btn btn-primary wide">Classify</button></noscript>
+          <button type="submit" class="btn btn-classify" id="classify-btn">
+            <span class="btn-label"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M9.5 3 8 7.5 3.5 9 8 10.5 9.5 15 11 10.5 15.5 9 11 7.5zM17 12l-1 3-3 1 3 1 1 3 1-3 3-1-3-1z"/></svg>Classify image</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+          <p class="privacy-note">Your photo is processed in memory and never stored.</p>
 
           {% if samples %}
           <div class="samples-head">
-            <span>Or try a photo from the RealWaste test set</span>
-            <span class="hint">held out · never seen in training</span>
+            <span>No photo to hand? Try one from the test set</span>
+            <span class="hint">never seen in training</span>
           </div>
           <div class="samples" id="samples">
             {% for s in samples %}
@@ -152,8 +172,7 @@
             {% else %}
               <div class="empty">
                 <div class="empty-art" aria-hidden="true">{% for name, col in colours.items() %}<span style="background: {{ col }}"></span>{% endfor %}</div>
-                <p>Choose, drop or photograph an item. The result appears here straight away, with the top 3
-                  categories and how sure the model is.</p>
+                <h3>Ready when you are</h3><p>Add a photo on the left and press <strong>Classify image</strong>. The category, confidence and top 3 appear here.</p>
               </div>
             {% endif %}
           </div>

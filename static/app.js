@@ -2,7 +2,9 @@
 // through POST /api/predict, and the result card is updated without reloading the page.
 const COLOURS = JSON.parse(document.getElementById("class-colours").textContent);
 const $ = (id) => document.getElementById(id);
-const input = $("image"), zone = $("dropzone"), preview = $("preview"), fileName = $("file-name");
+const input = $("image"), zone = $("dropzone"), preview = $("preview");
+const fileBar = $("file-bar"), classifyBtn = $("classify-btn");
+let selected = null;   // the photo waiting to be classified
 const resultBody = $("result-body"), latency = $("latency"), toast = $("toast");
 const historyBox = $("history"), historyList = $("history-list");
 const pct = (v) => (v * 100).toFixed(1);
@@ -15,14 +17,30 @@ function showToast(msg) {
   showToast.t = setTimeout(() => { toast.hidden = true; }, 4200);
 }
 
-function showPreview(file) {
-  fileName.textContent = `${file.name} · ${(file.size / 1024 / 1024).toFixed(2)} MB`;
-  if (file.type.startsWith("image/")) {
-    preview.src = URL.createObjectURL(file);
-    zone.classList.add("has-file");
-  } else {
-    zone.classList.remove("has-file");
-  }
+function selectFile(file) {
+  if (!file) return;
+  selected = file;
+  const isImage = file.type.startsWith("image/");
+  const url = isImage ? URL.createObjectURL(file) : "";
+  preview.src = url;
+  zone.classList.toggle("has-file", isImage);
+  $("file-thumb").src = url || "";
+  $("file-thumb").style.visibility = isImage ? "visible" : "hidden";
+  $("file-name").textContent = file.name;
+  $("file-size").textContent = `${(file.size / 1024 / 1024).toFixed(2)} MB · ready to classify`;
+  fileBar.hidden = false;
+  classifyBtn.disabled = false;
+  classifyBtn.focus({ preventScroll: true });
+}
+
+function clearFile() {
+  selected = null;
+  input.value = "";
+  preview.removeAttribute("src");
+  zone.classList.remove("has-file");
+  fileBar.hidden = true;
+  classifyBtn.disabled = true;
+  document.querySelectorAll(".sample").forEach((b) => b.classList.remove("active"));
 }
 
 function skeleton() {
@@ -84,10 +102,12 @@ function addHistory(r, imgUrl) {
 }
 
 async function classify(file) {
-  if (!file) return;
-  showPreview(file);
+  if (!file) { showToast("Please add a photo first, then press Classify image."); return; }
   const imgUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : "";
   zone.classList.add("busy");
+  classifyBtn.classList.add("loading");
+  classifyBtn.disabled = true;
+  classifyBtn.querySelector(".btn-label").lastChild.textContent = "Classifying…";
   skeleton();
   latency.hidden = true;
   const form = new FormData();
@@ -105,21 +125,40 @@ async function classify(file) {
     renderError("Could not reach the server. Check that the app is still running.");
   } finally {
     zone.classList.remove("busy");
+    classifyBtn.classList.remove("loading");
+    classifyBtn.disabled = !selected;
+    classifyBtn.querySelector(".btn-label").lastChild.textContent = "Classify image";
   }
 }
 
-// Upload and drag-and-drop
-input.addEventListener("change", () => classify(input.files[0]));
-["dragenter", "dragover"].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.add("drag"); }));
-["dragleave", "drop"].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.remove("drag"); }));
-zone.addEventListener("drop", (e) => { if (e.dataTransfer.files.length) classify(e.dataTransfer.files[0]); });
+// Upload, browse and drag-and-drop: these only select the photo
+classifyBtn.disabled = true;
+input.addEventListener("change", () => selectFile(input.files[0]));
+$("browse").addEventListener("click", () => input.click());
+$("change-file").addEventListener("click", () => input.click());
+$("clear-file").addEventListener("click", clearFile);
+zone.addEventListener("click", (e) => { if (!zone.classList.contains("has-file") && !e.target.closest("button")) input.click(); });
+let dragDepth = 0;
+zone.addEventListener("dragenter", (e) => { e.preventDefault(); dragDepth++; zone.classList.add("drag"); });
+zone.addEventListener("dragover", (e) => e.preventDefault());
+zone.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; zone.classList.remove("drag"); } });
+zone.addEventListener("drop", (e) => {
+  e.preventDefault(); dragDepth = 0; zone.classList.remove("drag");
+  if (e.dataTransfer.files.length) selectFile(e.dataTransfer.files[0]);
+});
+// stop the browser opening a photo dropped just outside the box
+["dragover", "drop"].forEach((t) => window.addEventListener(t, (e) => { if (!zone.contains(e.target)) e.preventDefault(); }));
 
-// Real test-set photos
+// The Classify image button
+$("upload-form").addEventListener("submit", (e) => { e.preventDefault(); classify(selected); });
+
+// Real test-set photos: select, then the user presses Classify image
 document.querySelectorAll(".sample").forEach((btn) => btn.addEventListener("click", async () => {
   document.querySelectorAll(".sample").forEach((b) => b.classList.toggle("active", b === btn));
   const blob = await (await fetch(btn.dataset.src)).blob();
-  classify(new File([blob], btn.dataset.name, { type: blob.type || "image/jpeg" }));
-  document.getElementById("classify").scrollIntoView({ behavior: "smooth", block: "start" });
+  document.querySelector('.tab[data-tab="upload"]').click();
+  selectFile(new File([blob], btn.dataset.name, { type: blob.type || "image/jpeg" }));
+  zone.scrollIntoView({ behavior: "smooth", block: "center" });
 }));
 
 // Upload / Camera tabs
@@ -147,7 +186,7 @@ $("snap").addEventListener("click", () => {
   const canvas = document.createElement("canvas");
   canvas.width = video.videoWidth; canvas.height = video.videoHeight;
   canvas.getContext("2d").drawImage(video, 0, 0);
-  canvas.toBlob((blob) => classify(new File([blob], `camera-${Date.now()}.jpg`, { type: "image/jpeg" })), "image/jpeg", 0.92);
+  canvas.toBlob((blob) => { selectFile(new File([blob], `camera-${Date.now()}.jpg`, { type: "image/jpeg" })); document.querySelector('.tab[data-tab="upload"]').click(); }, "image/jpeg", 0.92);
 });
 
 // Live model status in the header
