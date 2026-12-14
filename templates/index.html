@@ -101,6 +101,16 @@
             <button type="button" class="btn btn-outline wide" id="snap">Capture photo</button>
           </div>
 
+          <div class="threshold" id="threshold-box">
+            <div class="th-head">
+              <label for="threshold"><strong>Confidence threshold</strong></label>
+              <span class="th-value" id="threshold-value">60%</span>
+            </div>
+            <input type="range" id="threshold" min="0" max="100" step="1" value="60" aria-describedby="threshold-help">
+            <div class="th-scale"><span>0%</span><span>50%</span><span>100%</span></div>
+            <p class="th-help" id="threshold-help">Results below this confidence are flagged as uncertain.</p>
+          </div>
+
           <button type="submit" class="btn btn-classify" id="classify-btn">
             <span class="btn-label">Classify image</span><span class="spinner" aria-hidden="true"></span>
           </button>
@@ -120,6 +130,17 @@
 
         <section class="card result-card" aria-live="polite">
           <div class="card-head"><span class="step">2</span><h2>Result</h2><span class="latency" id="latency" hidden></span></div>
+          <div class="ci-ctrl">
+            <span class="ci-ctrl-label">Confidence interval
+              <span class="info-tip" tabindex="0" aria-label="About the interval">?<span class="tip-box">The model looks at 12 slightly different views of your photo (crops and mirror images). The interval shows the range its confidence takes across them. A higher level gives a wider, more cautious range.</span></span>
+            </span>
+            <div class="seg seg-sm" role="radiogroup" aria-label="Confidence interval level" id="ci-levels">
+              <button type="button" class="tab" data-level="0.80" role="radio">80%</button>
+              <button type="button" class="tab" data-level="0.90" role="radio">90%</button>
+              <button type="button" class="tab active" data-level="0.95" role="radio">95%</button>
+              <button type="button" class="tab" data-level="0.99" role="radio">99%</button>
+            </div>
+          </div>
           <div id="result-body">
             {% if error %}
               <div class="notice notice-error"><div><strong>Could not classify this input.</strong><span>{{ error }}</span></div></div>
@@ -171,7 +192,7 @@
         <div class="card">
           <h3 class="card-title">Confidence of recent predictions</h3>
           <div class="columns" id="chart-confidence"></div>
-          <div class="legend"><span><i class="lg-high"></i>80% and above</span><span><i class="lg-mid"></i>60–80%</span><span><i class="lg-low"></i>below 60%</span></div>
+          <div class="legend"><span><i class="lg-high"></i>at or above threshold</span><span><i class="lg-low"></i>below threshold</span><span><i class="lg-line"></i>threshold <b id="legend-th">60%</b></span></div>
         </div>
         <div class="card">
           <h3 class="card-title">Model comparison <span class="tag">validation macro F1</span></h3>

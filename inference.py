@@ -134,6 +134,8 @@ class WasteClassifier:
         # the headline probability is always inside its own interval
         result["interval"] = {n: (min(lo, result["probabilities"][n]), max(hi, result["probabilities"][n]))
                               for n, lo, hi in zip(self.class_names, low, high)}
+        # raw probabilities of every view, so the page can show an interval at any level (80-99%)
+        result["views"] = {n: [round(v, 6) for v in probs[:, i].tolist()] for i, n in enumerate(self.class_names)}
         result["n_views"] = probs.shape[0]
         result["tta_ms"] = (time.perf_counter() - start) * 1000
         return result
