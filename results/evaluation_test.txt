@@ -1,0 +1,20 @@
+Split: test  images: 713
+Accuracy: 0.8962
+Macro F1: 0.9051
+Predicted label counts: {'Food Organics': 62, 'Paper': 75, 'Metal': 141, 'Glass': 59, 'Vegetation': 65, 'Miscellaneous Trash': 71, 'Plastic': 121, 'Cardboard': 75, 'Textile Trash': 44}
+
+                     precision    recall  f1-score   support
+
+          Cardboard      0.907     0.986     0.944        69
+      Food Organics      0.952     0.952     0.952        62
+              Glass      0.915     0.857     0.885        63
+              Metal      0.780     0.932     0.849       118
+Miscellaneous Trash      0.845     0.800     0.822        75
+              Paper      0.960     0.960     0.960        75
+            Plastic      0.917     0.804     0.857       138
+      Textile Trash      0.932     0.854     0.891        48
+         Vegetation      0.985     0.985     0.985        65
+
+           accuracy                          0.896       713
+          macro avg      0.910     0.903     0.905       713
+       weighted avg      0.900     0.896     0.896       713

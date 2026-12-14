@@ -1,0 +1,40 @@
+
+Cardboard_10.jpg
+  class                   notebook       app      diff
+  Cardboard                  0.999     0.999   0.00000
+  Food Organics              0.000     0.000   0.00000
+  Glass                      0.000     0.000   0.00000
+  Metal                      0.000     0.000   0.00000
+  Miscellaneous Trash        0.000     0.000   0.00000
+  Paper                      0.000     0.000   0.00000
+  Plastic                    0.000     0.000   0.00000
+  Textile Trash              0.000     0.000   0.00000
+  Vegetation                 0.000     0.000   0.00000
+
+Glass_1.jpg
+  class                   notebook       app      diff
+  Cardboard                  0.000     0.000   0.00000
+  Food Organics              0.000     0.000   0.00000
+  Glass                      0.960     0.960   0.00000
+  Metal                      0.026     0.026   0.00000
+  Miscellaneous Trash        0.000     0.000   0.00000
+  Paper                      0.000     0.000   0.00000
+  Plastic                    0.012     0.012   0.00000
+  Textile Trash              0.000     0.000   0.00000
+  Vegetation                 0.000     0.000   0.00000
+
+Plastic_1.jpg
+  class                   notebook       app      diff
+  Cardboard                  0.087     0.087   0.00000
+  Food Organics              0.000     0.000   0.00000
+  Glass                      0.000     0.000   0.00000
+  Metal                      0.001     0.001   0.00000
+  Miscellaneous Trash        0.000     0.000   0.00000
+  Paper                      0.002     0.002   0.00000
+  Plastic                    0.909     0.909   0.00000
+  Textile Trash              0.000     0.000   0.00000
+  Vegetation                 0.000     0.000   0.00000
+
+Largest difference: 0.000000
+PARITY PASSED (same to 3 decimal places)
+CPU time for one prediction: median 59.4 ms (min 58.2, max 81.4, 20 runs)

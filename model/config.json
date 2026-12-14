@@ -14,5 +14,15 @@
     0.225
   ],
   "preprocessing": "Resize((224, 224)) -> ToTensor -> Normalize(mean, std)",
-  "source": "Milestone 2 ResNet-18 checkpoint (best validation loss)"
+  "fine_tuning_configuration": "C: layer3 + layer4 + classifier",
+  "checkpoint_epoch": 10,
+  "validation_accuracy": 0.9004,
+  "validation_macro_precision": 0.9037,
+  "validation_macro_recall": 0.9035,
+  "validation_macro_f1": 0.9024,
+  "baseline_validation_accuracy": 0.6059,
+  "baseline_validation_macro_f1": 0.5636,
+  "dataset": "RealWaste (UCI), 9 classes, stratified 70/15/15 split, seed 42",
+  "torch_version": "2.15.0+cpu",
+  "exported": "2026-12-14"
 }
