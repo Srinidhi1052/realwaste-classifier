@@ -1,7 +1,8 @@
 // Decorative 3D hero scene (three.js). These shapes are illustrations only: they are never
 // sent to the model, because synthetic renders look nothing like the RealWaste photos it was
 // trained on (all of them were classified as Cardboard in testing).
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+// three.js r160 (MIT licence) is served locally from static/vendor so the app works offline.
+import * as THREE from "./vendor/three.module.min.js";
 
 const COLOURS = {
   cardboard: 0xb7793f, glass: 0x5fb3bf, metal: 0xaab4bf, plastic: 0x3d7fd1,

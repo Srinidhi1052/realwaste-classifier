@@ -1,0 +1,32 @@
+{
+ "val": {
+  "accuracy": 0.9004,
+  "macro_f1": 0.9024,
+  "accuracy_ci95": [
+   0.878,
+   0.921
+  ],
+  "macro_f1_ci95": [
+   0.878,
+   0.923
+  ],
+  "ece": 0.0121,
+  "errors": 71,
+  "errors_predicted_metal": 22
+ },
+ "test": {
+  "accuracy": 0.8962,
+  "macro_f1": 0.9051,
+  "accuracy_ci95": [
+   0.874,
+   0.917
+  ],
+  "macro_f1_ci95": [
+   0.883,
+   0.925
+  ],
+  "ece": 0.0177,
+  "errors": 74,
+  "errors_predicted_metal": 31
+ }
+}

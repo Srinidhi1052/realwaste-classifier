@@ -4,7 +4,7 @@
   "hostRequirements": { "cpus": 2, "memory": "4gb" },
 
   // 1) Installed once when the codespace is created (CPU-only PyTorch, ~2 minutes).
-  "updateContentCommand": "pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu && pip install --no-cache-dir -r requirements.txt",
+  "updateContentCommand": "pip install --no-cache-dir torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu && pip install --no-cache-dir -r requirements.txt",
 
   // 2) Every time the editor opens: start the web app in a terminal.
   "postAttachCommand": { "app": "python app.py" },

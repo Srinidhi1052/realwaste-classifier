@@ -1,0 +1,10 @@
+,precision,recall,f1,images
+Cardboard,0.907,0.986,0.944,69
+Food Organics,0.952,0.952,0.952,62
+Glass,0.915,0.857,0.885,63
+Metal,0.78,0.932,0.849,118
+Miscellaneous Trash,0.845,0.8,0.822,75
+Paper,0.96,0.96,0.96,75
+Plastic,0.917,0.804,0.857,138
+Textile Trash,0.932,0.854,0.891,48
+Vegetation,0.985,0.985,0.985,65

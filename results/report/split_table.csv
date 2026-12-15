@@ -1,0 +1,10 @@
+label,Train,Val,Test
+Cardboard,323,69,69
+Food Organics,288,61,62
+Glass,294,63,63
+Metal,553,119,118
+Miscellaneous Trash,346,74,75
+Paper,350,75,75
+Plastic,645,138,138
+Textile Trash,222,48,48
+Vegetation,305,66,65
